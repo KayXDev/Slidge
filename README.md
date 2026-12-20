@@ -16,7 +16,7 @@ Slide one finger up or down the **left edge** to change the brightness, or the *
 
 ## Install
 
-<p><a href="https://github.com/KayXDev/Slidge/releases/latest/download/Slidge.dmg"><b>⬇ Download Slidge.dmg</b></a> (Apple silicon, macOS 14 or later)</p>
+<p><a href="https://github.com/KayXDev/Slidge/raw/main/download/Slidge.dmg"><b>⬇ Download Slidge.dmg</b></a> 1.0.1 (Apple silicon, macOS 14 or later)</p>
 
 1. Open `Slidge.dmg` and drag **Slidge** onto **Applications**.
 2. Open Slidge. The app is not notarized by Apple, so macOS blocks it the first time: close the warning, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. This is only needed once.
