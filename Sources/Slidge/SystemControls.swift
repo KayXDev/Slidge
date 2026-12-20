@@ -84,6 +84,12 @@ struct VolumeControl: LevelControl {
         if value > 0, isMuted(id) { setMuted(id, false) }
     }
 
+    /// Mutes the output, or unmutes it. Does nothing on outputs without a mute switch.
+    func toggleMute() {
+        guard let id = device else { return }
+        setMuted(id, !isMuted(id))
+    }
+
     private func isMuted(_ id: AudioDeviceID) -> Bool {
         var a = Self.address(kAudioDevicePropertyMute)
         guard AudioObjectHasProperty(id, &a) else { return false }

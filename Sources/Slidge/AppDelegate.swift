@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var statusItem: NSStatusItem?
     private var updateSink: AnyCancellable?
     private var levelClear: Task<Void, Never>?
+    private let hotKeys = HotKeys()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
@@ -26,6 +27,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         settingsChanged()
         monitor.start()
         UpdateChecker.shared.checkIfDue()
+
+        hotKeys.register(.pause) { [weak self] in self?.settings.enabled.toggle() }
+        hotKeys.register(.mute) { VolumeControl().toggleMute() }
 
         if UpdateChecker.fakeVersion != nil {
             openSettings()
