@@ -6,9 +6,12 @@ cd "$(dirname "$0")/.."
 VERSION=$(cat VERSION)
 APP=dist/Slidge.app
 BINARIES=()
+WORK=$(mktemp -d)
 for arch in ${ARCHS:-arm64 x86_64}; do
   swift build -c release --arch "$arch" --product Slidge
-  BINARIES+=("$(swift build -c release --arch "$arch" --show-bin-path)/Slidge")
+  # Copy each binary now: the next architecture builds into the same folder.
+  cp "$(swift build -c release --arch "$arch" --show-bin-path)/Slidge" "$WORK/Slidge-$arch"
+  BINARIES+=("$WORK/Slidge-$arch")
 done
 
 rm -rf dist
