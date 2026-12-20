@@ -112,6 +112,7 @@ struct SettingsView: View {
             }
             .frame(height: 24)
             ToggleRow(title: L("Show percentage", "Mostrar porcentaje"), isOn: $settings.showPercent)
+            ToggleRow(title: L("Hide in full screen", "Ocultar en pantalla completa"), isOn: $settings.hideInFullScreen)
             ToggleRow(title: L("Glow", "Resplandor"), isOn: $settings.glow)
             ToggleRow(title: L("Menu bar icon", "Icono en la barra de menús"), isOn: $settings.menuBarIcon)
             ToggleRow(title: L("Open at login", "Abrir al iniciar sesión"),

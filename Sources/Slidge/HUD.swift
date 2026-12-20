@@ -205,6 +205,25 @@ final class HUDController {
         NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main
     }
 
+    /// True when a window on this display covers all of it, which is what a
+    /// full-screen app or a full-screen video looks like.
+    static func isCoveredByFullScreenWindow(_ screen: NSScreen) -> Bool {
+        guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else {
+            return false
+        }
+        let display = CGDisplayBounds(number)
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        return windows.contains { info in
+            guard (info[kCGWindowLayer as String] as? Int) == 0,
+                  (info[kCGWindowOwnerName as String] as? String) != "Window Server",
+                  let boundsValue = info[kCGWindowBounds as String],
+                  let bounds = CGRect(dictionaryRepresentation: boundsValue as! CFDictionary)
+            else { return false }
+            return bounds.width >= display.width - 1 && bounds.height >= display.height - 1
+        }
+    }
+
     func show(_ control: Control, value: Double, overshoot: Double, available: Bool = true) {
         closeWork?.cancel()
         hideWork?.cancel()
@@ -218,6 +237,7 @@ final class HUDController {
         guard !model.open else { return }
 
         guard let screen else { return }
+        if Settings.shared.hideInFullScreen, Self.isCoveredByFullScreenWindow(screen) { return }
         let p = panel ?? makePanel()
         panel = p
         model.notch = NotchMetrics(screen: screen)
