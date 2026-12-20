@@ -27,6 +27,11 @@ final class UpdateChecker: ObservableObject {
 
     private init() {
         dismissedVersion = defaults.string(forKey: "dismissedUpdate")
+        // Keep the last result, so the banner is there after a restart even when
+        // today's check has already happened.
+        if let version = defaults.string(forKey: "latestVersion"), let page = defaults.url(forKey: "latestPage") {
+            latest = Release(version: version, page: page)
+        }
     }
 
     static var currentVersion: String? {
@@ -80,7 +85,15 @@ final class UpdateChecker: ObservableObject {
 
         defaults.set(Date(), forKey: "lastUpdateCheck")
         let version = payload.tagName.hasPrefix("v") ? String(payload.tagName.dropFirst()) : payload.tagName
-        latest = Self.isNewer(version, than: current) ? Release(version: version, page: payload.htmlURL) : nil
+        if Self.isNewer(version, than: current) {
+            latest = Release(version: version, page: payload.htmlURL)
+            defaults.set(version, forKey: "latestVersion")
+            defaults.set(payload.htmlURL, forKey: "latestPage")
+        } else {
+            latest = nil
+            defaults.removeObject(forKey: "latestVersion")
+            defaults.removeObject(forKey: "latestPage")
+        }
     }
 
     /// Compares dotted version numbers, so "1.10.0" is newer than "1.9.0".
