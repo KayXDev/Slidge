@@ -16,16 +16,21 @@ Slide one finger up or down the **left edge** to change the brightness, or the *
 
 ## Install
 
-1. Download `Slidge.dmg` from [Releases](../../releases/latest) and drag Slidge to Applications.
-2. Open it. The app is not notarized by Apple, so the first time macOS blocks it: go to **System Settings → Privacy & Security** and click **Open Anyway**.
+Paste this in Terminal. It builds Slidge on your Mac, puts it in Applications and opens it:
+
+```bash
+git clone https://github.com/KayXDev/Slidge.git && ./Slidge/scripts/install.sh
+```
+
+If macOS offers to install the command line developer tools, accept, wait for it to finish and run the command again.
 
 Needs macOS 14 or later. Slidge asks for no permissions and never connects to the internet.
 
-## Build it yourself
+## Development
 
 ```bash
-./scripts/build.sh   # creates dist/Slidge.app and dist/Slidge.dmg
-swift test           # runs the gesture tests
+./scripts/build.sh   # creates a universal dist/Slidge.app and dist/Slidge.dmg
+swift test           # runs the gesture tests (needs Xcode)
 ```
 
 ## How it works

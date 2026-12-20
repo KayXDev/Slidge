@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 VERSION=$(cat VERSION)
 APP=dist/Slidge.app
 BINARIES=()
-for arch in arm64 x86_64; do
+for arch in ${ARCHS:-arm64 x86_64}; do
   swift build -c release --arch "$arch" --product Slidge
   BINARIES+=("$(swift build -c release --arch "$arch" --show-bin-path)/Slidge")
 done
