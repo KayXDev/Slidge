@@ -21,14 +21,6 @@ enum Control: String, CaseIterable, Identifiable {
         case .none: return "circle.slash"
         }
     }
-
-    var colors: [Color] {
-        switch self {
-        case .brightness: return [Color(hex: 0xFF8A3D), Color(hex: 0xFFE27A)]
-        case .volume: return [Color(hex: 0x5B6CFF), Color(hex: 0x7FE0FF)]
-        case .none: return [.gray.opacity(0.5), .gray]
-        }
-    }
 }
 
 enum HUDStyle: String, CaseIterable, Identifiable {
@@ -61,6 +53,8 @@ final class Settings: ObservableObject {
     @Published var freezeCursor: Bool { didSet { save("freezeCursor", freezeCursor) } }
     @Published var style: HUDStyle { didSet { save("style", style.rawValue) } }
     @Published var showPercent: Bool { didSet { save("showPercent", showPercent) } }
+    @Published var brightnessTint: Tint { didSet { save("brightnessTint", brightnessTint.id) } }
+    @Published var volumeTint: Tint { didSet { save("volumeTint", volumeTint.id) } }
     @Published var glow: Bool { didSet { save("glow", glow) } }
     @Published var menuBarIcon: Bool { didSet { save("menuBarIcon", menuBarIcon) } }
 
@@ -82,6 +76,8 @@ final class Settings: ObservableObject {
         freezeCursor = store.bool(forKey: "freezeCursor")
         style = HUDStyle(rawValue: store.string(forKey: "style") ?? "") ?? .flow
         showPercent = store.bool(forKey: "showPercent")
+        brightnessTint = Tint(id: store.string(forKey: "brightnessTint") ?? "") ?? .orange
+        volumeTint = Tint(id: store.string(forKey: "volumeTint") ?? "") ?? .blue
         glow = store.bool(forKey: "glow")
         menuBarIcon = store.bool(forKey: "menuBarIcon")
     }
@@ -91,7 +87,13 @@ final class Settings: ObservableObject {
         onChange?()
     }
 
-    func control(for edge: PadEdge) -> Control { edge == .left ? left : right }
+    func colors(for control: Control) -> [Color] {
+        switch control {
+        case .brightness: return brightnessTint.colors
+        case .volume: return volumeTint.colors
+        case .none: return [.gray.opacity(0.5), .gray]
+        }
+    }
 
     var gestureConfig: GestureConfig {
         var c = GestureConfig()

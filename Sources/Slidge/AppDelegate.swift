@@ -116,7 +116,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc func openSettings() {
         if window == nil {
-            window = Self.makeWindow(settings: settings, live: live, devices: monitor.deviceCount) { [weak self] in self?.hud.demo() }
+            window = Self.makeWindow(settings: settings, live: live, devices: monitor.deviceCount,
+                                     onColor: { [weak self] in self?.hud.preview($0) },
+                                     onDemo: { [weak self] in self?.hud.demo() })
             window?.delegate = self
             window?.center()
         }
@@ -126,8 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         window?.makeKeyAndOrderFront(nil)
     }
 
-    static func makeWindow(settings: Settings, live: LiveContacts, devices: Int, onDemo: @escaping () -> Void) -> NSWindow {
-        let host = NSHostingView(rootView: SettingsView(settings: settings, live: live, deviceCount: devices, onDemo: onDemo))
+    static func makeWindow(settings: Settings, live: LiveContacts, devices: Int,
+                           onColor: @escaping (Control) -> Void = { _ in }, onDemo: @escaping () -> Void = {}) -> NSWindow {
+        let host = NSHostingView(rootView: SettingsView(settings: settings, live: live, deviceCount: devices,
+                                                         onColor: onColor, onDemo: onDemo))
         host.safeAreaRegions = []
         let w = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
                          styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)

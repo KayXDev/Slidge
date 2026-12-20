@@ -32,6 +32,7 @@ Slidge is a small native app that lives in the menu bar. It needs no permissions
 | **Haptic feedback** | A light tick every 10 % and a stronger one at both ends. |
 | **No accidental changes** | Two-finger scrolling, clicking, dragging and typing are ignored, and the cursor stays still while you slide. |
 | **Configurable edges** | Choose what each edge does, how wide it is and how fast it responds, with a live view of your fingers. |
+| **Your colors** | Pick a preset or any color you like, separately for brightness and volume. |
 | **Two languages** | English and Spanish, following your system language. |
 
 ## Installation

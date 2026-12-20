@@ -33,7 +33,7 @@ enum Snapshot {
         let live = LiveContacts()
         live.contacts = [Contact(id: 1, x: 0.955, y: 0.62)]
         NSApp.setActivationPolicy(.regular)
-        let window = AppDelegate.makeWindow(settings: settings, live: live, devices: 1) {}
+        let window = AppDelegate.makeWindow(settings: settings, live: live, devices: 1)
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

@@ -93,7 +93,7 @@ struct HUDView: View {
         .clipShape(shape)
         .background {
             if settings.glow {
-                shape.fill(model.control.colors[0])
+                shape.fill(colors[0])
                     .blur(radius: 22)
                     .opacity(model.open ? 0.2 + 0.3 * model.value : 0)
             }
@@ -132,10 +132,12 @@ struct HUDView: View {
         }
     }
 
+    private var colors: [Color] { settings.colors(for: model.control) }
+
     private var icon: some View {
         Image(systemName: symbol, variableValue: model.control == .volume ? model.value : 1)
             .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(LinearGradient(colors: model.control.colors, startPoint: .bottom, endPoint: .top))
+            .foregroundStyle(LinearGradient(colors: colors, startPoint: .bottom, endPoint: .top))
             .contentTransition(.symbolEffect(.replace))
             .rotationEffect(.degrees(model.control == .brightness ? model.value * 90 : 0))
             .scaleEffect(0.86 + 0.22 * model.value)
@@ -154,9 +156,9 @@ struct HUDView: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(.white.opacity(0.14))
                 Capsule()
-                    .fill(LinearGradient(colors: model.control.colors, startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing))
                     .frame(width: model.value <= 0 ? 0 : max(g.size.height, g.size.width * model.value))
-                    .shadow(color: model.control.colors[1].opacity(settings.glow ? 0.6 : 0), radius: 5)
+                    .shadow(color: colors[1].opacity(settings.glow ? 0.6 : 0), radius: 5)
             }
         }
     }
@@ -244,6 +246,13 @@ final class HUDController {
         }
         hideWork = hide
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: hide)
+    }
+
+    /// Shows a colour that has just been chosen.
+    func preview(_ control: Control) {
+        stopDemo()
+        show(control, value: 0.7, overshoot: 0)
+        dismiss(after: 1.4)
     }
 
     /// Plays the animation without touching the real brightness or volume.

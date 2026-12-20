@@ -9,19 +9,24 @@ struct SettingsView: View {
     @ObservedObject var settings: Settings
     @ObservedObject var live: LiveContacts
     var deviceCount: Int
+    var onColor: (Control) -> Void
     var onDemo: () -> Void
 
     var body: some View {
         VStack(spacing: 18) {
             header
             HStack(alignment: .center, spacing: 18) {
-                EdgePicker(title: L("Left edge", "Lado izquierdo"), selection: $settings.left)
+                EdgePicker(settings: settings, title: L("Left edge", "Lado izquierdo"), selection: $settings.left)
                 TrackpadPreview(settings: settings, live: live)
-                EdgePicker(title: L("Right edge", "Lado derecho"), selection: $settings.right)
+                EdgePicker(settings: settings, title: L("Right edge", "Lado derecho"), selection: $settings.right)
             }
             HStack(alignment: .top, spacing: 14) {
                 feelCard
                 lookCard
+            }
+            HStack(spacing: 14) {
+                TintCard(title: L("Brightness color", "Color del brillo"), tint: $settings.brightnessTint) { onColor(.brightness) }
+                TintCard(title: L("Volume color", "Color del volumen"), tint: $settings.volumeTint) { onColor(.volume) }
             }
         }
         .padding(.horizontal, 26)
@@ -105,6 +110,49 @@ private struct Card<Content: View>: View {
     }
 }
 
+private struct TintCard: View {
+    var title: String
+    @Binding var tint: Tint
+    var onChange: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+            swatches
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .animation(.snappy, value: tint)
+        .onChange(of: tint) { onChange() }
+    }
+
+    private var swatches: some View {
+        HStack(spacing: 8) {
+            ForEach(Tint.presets) { preset in
+                Button { tint = preset } label: {
+                    Circle()
+                        .fill(LinearGradient(colors: preset.colors, startPoint: .bottom, endPoint: .top))
+                        .frame(width: 18, height: 18)
+                        .padding(3)
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5).opacity(tint == preset ? 1 : 0))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(preset.id)
+                .accessibilityAddTraits(tint == preset ? .isSelected : [])
+            }
+            Spacer(minLength: 4)
+            ColorPicker(L("Custom color", "Color a tu gusto"),
+                        selection: Binding(get: { tint.colors[0] }, set: { tint = Tint(custom: $0) }),
+                        supportsOpacity: false)
+                .labelsHidden()
+                .help(L("Custom color", "Color a tu gusto"))
+        }
+    }
+}
+
 private struct ToggleRow: View {
     var title: String
     @Binding var isOn: Bool
@@ -136,6 +184,7 @@ private struct SliderRow: View {
 }
 
 private struct EdgePicker: View {
+    @ObservedObject var settings: Settings
     var title: String
     @Binding var selection: Control
 
@@ -147,7 +196,7 @@ private struct EdgePicker: View {
                 Button { withAnimation(.snappy) { selection = control } } label: {
                     HStack(spacing: 8) {
                         Image(systemName: control.symbol)
-                            .foregroundStyle(on ? AnyShapeStyle(LinearGradient(colors: control.colors, startPoint: .bottom, endPoint: .top))
+                            .foregroundStyle(on ? AnyShapeStyle(LinearGradient(colors: settings.colors(for: control), startPoint: .bottom, endPoint: .top))
                                                 : AnyShapeStyle(.secondary))
                             .frame(width: 20)
                         Text(control.title).foregroundStyle(on ? .primary : .secondary)
@@ -201,7 +250,7 @@ private struct TrackpadPreview: View {
     }
 
     private func strip(_ control: Control, _ size: CGSize) -> some View {
-        LinearGradient(colors: control.colors, startPoint: .bottom, endPoint: .top)
+        LinearGradient(colors: settings.colors(for: control), startPoint: .bottom, endPoint: .top)
             .opacity(control == .none ? 0.12 : 0.75)
             .frame(width: size.width * settings.edgeWidth, height: size.height)
     }
