@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
     private var updateSink: AnyCancellable?
+    private var levelClear: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
@@ -54,16 +55,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         switch update {
         case let .level(control, level):
             hud.show(control, value: level.value, overshoot: level.overshoot)
+            showInMenuBar(control, value: level.value)
         case let .unavailable(control):
             hud.show(control, value: 0, overshoot: 0, available: false)
+            showInMenuBar(control, value: nil)
         case .ended:
             hud.dismiss()
         }
     }
 
+    /// Shows the level next to the menu bar icon, and clears it a moment after the last change.
+    private func showInMenuBar(_ control: Control, value: Double?) {
+        guard settings.showLevelInMenuBar, let button = statusItem?.button else { return }
+        button.title = value.map { " \(Int(($0 * 100).rounded()))%" } ?? " —"
+        levelClear?.cancel()
+        levelClear = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            self?.statusItem?.button?.title = ""
+        }
+    }
+
     private func settingsChanged() {
         monitor.apply(settings)
-        if settings.menuBarIcon, statusItem == nil {
+        if (settings.menuBarIcon || settings.showLevelInMenuBar), statusItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
             item.button?.image = Self.menuBarImage()
             item.button?.toolTip = "Slidge"
@@ -71,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             menu.delegate = self
             item.menu = menu
             statusItem = item
-        } else if !settings.menuBarIcon, let item = statusItem {
+        } else if !(settings.menuBarIcon || settings.showLevelInMenuBar), let item = statusItem {
             NSStatusBar.system.removeStatusItem(item)
             statusItem = nil
         }

@@ -58,6 +58,7 @@ final class Settings: ObservableObject {
     @Published var glow: Bool { didSet { save("glow", glow) } }
     @Published var menuBarIcon: Bool { didSet { save("menuBarIcon", menuBarIcon) } }
     @Published var hideInFullScreen: Bool { didSet { save("hideInFullScreen", hideInFullScreen) } }
+    @Published var showLevelInMenuBar: Bool { didSet { save("showLevelInMenuBar", showLevelInMenuBar) } }
 
     /// Called after any change that the gesture thread needs to know about.
     var onChange: (() -> Void)?
@@ -67,7 +68,7 @@ final class Settings: ObservableObject {
             "enabled": true, "left": "brightness", "right": "volume",
             "edgeWidth": 0.09, "sensitivity": 1.0, "haptics": true, "freezeCursor": true,
             "style": "flow", "showPercent": true, "glow": true, "menuBarIcon": true,
-            "hideInFullScreen": true,
+            "hideInFullScreen": true, "showLevelInMenuBar": false,
         ])
         enabled = store.bool(forKey: "enabled")
         left = Control(rawValue: store.string(forKey: "left") ?? "") ?? .brightness
@@ -83,6 +84,7 @@ final class Settings: ObservableObject {
         glow = store.bool(forKey: "glow")
         menuBarIcon = store.bool(forKey: "menuBarIcon")
         hideInFullScreen = store.bool(forKey: "hideInFullScreen")
+        showLevelInMenuBar = store.bool(forKey: "showLevelInMenuBar")
     }
 
     private func save(_ key: String, _ value: Any) {
