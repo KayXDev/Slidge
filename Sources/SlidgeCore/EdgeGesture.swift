@@ -1,6 +1,6 @@
 import Foundation
 
-public enum Edge: String, Sendable { case left, right }
+public enum PadEdge: String, Sendable { case left, right }
 
 public struct Contact: Equatable, Sendable {
     public var id: Int32
@@ -23,10 +23,10 @@ public struct GestureConfig: Equatable, Sendable {
 
 public enum GestureEvent: Equatable, Sendable {
     /// One finger landed on an edge. Nothing is adjusted yet.
-    case armed(Edge)
-    case began(Edge)
-    case changed(Edge, delta: Double)
-    case ended(Edge)
+    case armed(PadEdge)
+    case began(PadEdge)
+    case changed(PadEdge, delta: Double)
+    case ended(PadEdge)
     case cancelled
 }
 
@@ -39,8 +39,8 @@ public enum GestureEvent: Equatable, Sendable {
 public struct EdgeGesture: Sendable {
     private enum Phase {
         case idle
-        case candidate(Int32, Edge, x: Double, y: Double)
-        case active(Int32, Edge, lastY: Double)
+        case candidate(Int32, PadEdge, x: Double, y: Double)
+        case active(Int32, PadEdge, lastY: Double)
         case ignored
     }
 
@@ -96,7 +96,7 @@ public struct EdgeGesture: Sendable {
 
     public mutating func reset() { phase = .idle }
 
-    static func edge(at x: Double, _ config: GestureConfig) -> Edge? {
+    static func edge(at x: Double, _ config: GestureConfig) -> PadEdge? {
         if x <= config.edgeWidth { return config.leftEnabled ? .left : nil }
         if x >= 1 - config.edgeWidth { return config.rightEnabled ? .right : nil }
         return nil

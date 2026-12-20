@@ -91,7 +91,7 @@ final class Settings: ObservableObject {
         onChange?()
     }
 
-    func control(for edge: Edge) -> Control { edge == .left ? left : right }
+    func control(for edge: PadEdge) -> Control { edge == .left ? left : right }
 
     var gestureConfig: GestureConfig {
         var c = GestureConfig()

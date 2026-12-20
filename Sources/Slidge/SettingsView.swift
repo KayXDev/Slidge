@@ -59,7 +59,7 @@ struct SettingsView: View {
         Card(title: L("Feel", "Tacto")) {
             SliderRow(title: L("Speed", "Velocidad"), value: $settings.sensitivity, range: 0.4...2,
                       label: String(format: "%.1f×", settings.sensitivity))
-            SliderRow(title: L("Edge width", "Ancho del lateral"), value: $settings.edgeWidth, range: 0.04...0.2,
+            SliderRow(title: L("PadEdge width", "Ancho del lateral"), value: $settings.edgeWidth, range: 0.04...0.2,
                       label: "\(Int((settings.edgeWidth * 100).rounded())) %")
             ToggleRow(title: L("Haptic ticks", "Vibración al deslizar"), isOn: $settings.haptics)
             ToggleRow(title: L("Hold the cursor still", "Dejar quieto el cursor"), isOn: $settings.freezeCursor)

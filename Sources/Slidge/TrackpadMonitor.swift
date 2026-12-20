@@ -22,7 +22,7 @@ final class TrackpadMonitor: @unchecked Sendable {
     private let lock = NSLock()
     private var gestures: [UnsafeMutableRawPointer: EdgeGesture] = [:]
     private var config = GestureConfig()
-    private var controls: [Edge: Control] = [:]
+    private var controls: [PadEdge: Control] = [:]
     private var enabled = true
     private var freezeCursor = true
     private var streamsContacts = false
