@@ -1,0 +1,205 @@
+import SlidgeCore
+import SwiftUI
+
+final class LiveContacts: ObservableObject {
+    @Published var contacts: [Contact] = []
+}
+
+struct SettingsView: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject var live: LiveContacts
+    var deviceCount: Int
+    var onDemo: () -> Void
+
+    var body: some View {
+        VStack(spacing: 18) {
+            header
+            HStack(alignment: .center, spacing: 18) {
+                EdgePicker(title: L("Left edge", "Lado izquierdo"), selection: $settings.left)
+                TrackpadPreview(settings: settings, live: live)
+                EdgePicker(title: L("Right edge", "Lado derecho"), selection: $settings.right)
+            }
+            HStack(alignment: .top, spacing: 14) {
+                feelCard
+                lookCard
+            }
+        }
+        .padding(.horizontal, 26)
+        .padding(.top, 40)
+        .padding(.bottom, 24)
+        .frame(width: 780)
+        .background(LinearGradient(colors: [Color(hex: 0x1C1D24), Color(hex: 0x0E0F13)], startPoint: .top, endPoint: .bottom))
+        .environment(\.colorScheme, .dark)
+        .tint(Color(hex: 0x6C8CFF))
+        .ignoresSafeArea()
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 54, height: 54)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Slidge").font(.system(size: 24, weight: .bold, design: .rounded))
+                Text(status).font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(action: onDemo) { Label(L("Preview", "Ver animación"), systemImage: "play.fill") }
+                .controlSize(.large)
+            Toggle("", isOn: $settings.enabled).toggleStyle(.switch).labelsHidden()
+                .accessibilityLabel(L("Enable Slidge", "Activar Slidge"))
+        }
+    }
+
+    private var status: String {
+        if deviceCount == 0 { return L("No trackpad found", "No se encuentra ningún trackpad") }
+        if !settings.enabled { return L("Paused", "En pausa") }
+        return L("Slide one finger along an edge", "Desliza un dedo por un lateral")
+    }
+
+    private var feelCard: some View {
+        Card(title: L("Feel", "Tacto")) {
+            SliderRow(title: L("Speed", "Velocidad"), value: $settings.sensitivity, range: 0.4...2,
+                      label: String(format: "%.1f×", settings.sensitivity))
+            SliderRow(title: L("Edge width", "Ancho del lateral"), value: $settings.edgeWidth, range: 0.04...0.2,
+                      label: "\(Int((settings.edgeWidth * 100).rounded())) %")
+            ToggleRow(title: L("Haptic ticks", "Vibración al deslizar"), isOn: $settings.haptics)
+            ToggleRow(title: L("Hold the cursor still", "Dejar quieto el cursor"), isOn: $settings.freezeCursor)
+        }
+    }
+
+    private var lookCard: some View {
+        Card(title: L("Look", "Aspecto")) {
+            HStack {
+                Text(L("Animation", "Animación"))
+                Spacer()
+                Picker("", selection: $settings.style) {
+                    ForEach(HUDStyle.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(width: 150)
+            }
+            .frame(height: 24)
+            ToggleRow(title: L("Show percentage", "Mostrar porcentaje"), isOn: $settings.showPercent)
+            ToggleRow(title: L("Glow", "Resplandor"), isOn: $settings.glow)
+            ToggleRow(title: L("Menu bar icon", "Icono en la barra de menús"), isOn: $settings.menuBarIcon)
+            ToggleRow(title: L("Open at login", "Abrir al iniciar sesión"),
+                      isOn: Binding(get: { settings.launchAtLogin }, set: { settings.launchAtLogin = $0 }))
+        }
+    }
+}
+
+private struct Card<Content: View>: View {
+    var title: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+            content
+        }
+        .font(.system(size: 13))
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 206, alignment: .topLeading)
+        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+private struct ToggleRow: View {
+    var title: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Toggle(title, isOn: $isOn).toggleStyle(.switch).controlSize(.small).labelsHidden()
+        }
+        .frame(height: 22)
+    }
+}
+
+private struct SliderRow: View {
+    var title: String
+    @Binding var value: Double
+    var range: ClosedRange<Double>
+    var label: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title).frame(width: 112, alignment: .leading)
+            Slider(value: $value, in: range).accessibilityLabel(title)
+            Text(label).monospacedDigit().foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
+        }
+        .frame(height: 24)
+    }
+}
+
+private struct EdgePicker: View {
+    var title: String
+    @Binding var selection: Control
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+            ForEach(Control.allCases) { control in
+                let on = selection == control
+                Button { withAnimation(.snappy) { selection = control } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: control.symbol)
+                            .foregroundStyle(on ? AnyShapeStyle(LinearGradient(colors: control.colors, startPoint: .bottom, endPoint: .top))
+                                                : AnyShapeStyle(.secondary))
+                            .frame(width: 20)
+                        Text(control.title).foregroundStyle(on ? .primary : .secondary)
+                        Spacer(minLength: 0)
+                    }
+                    .font(.system(size: 13, weight: .medium))
+                    .padding(.horizontal, 10)
+                    .frame(height: 36)
+                    .background(.white.opacity(on ? 0.12 : 0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .frame(width: 138)
+    }
+}
+
+/// A live picture of the trackpad: the strips, and your fingers on it.
+private struct TrackpadPreview: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject var live: LiveContacts
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.white.opacity(0.06))
+                strip(settings.left, g.size)
+                strip(settings.right, g.size).offset(x: g.size.width * (1 - settings.edgeWidth))
+                ForEach(live.contacts, id: \.id) { c in
+                    Circle().fill(.white.opacity(0.9))
+                        .frame(width: 22, height: 22)
+                        .shadow(color: .white.opacity(0.5), radius: 10)
+                        .position(x: c.x * g.size.width, y: (1 - c.y) * g.size.height)
+                        .transition(.opacity)
+                }
+                if live.contacts.isEmpty {
+                    Text(L("Touch your trackpad", "Toca el trackpad"))
+                        .font(.system(size: 13)).foregroundStyle(.tertiary)
+                        .frame(width: g.size.width, height: g.size.height)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.12)))
+        }
+        .aspectRatio(1.6, contentMode: .fit)
+        .opacity(settings.enabled ? 1 : 0.45)
+        .animation(.snappy, value: settings.edgeWidth)
+        .animation(.easeOut(duration: 0.15), value: live.contacts.isEmpty)
+    }
+
+    private func strip(_ control: Control, _ size: CGSize) -> some View {
+        LinearGradient(colors: control.colors, startPoint: .bottom, endPoint: .top)
+            .opacity(control == .none ? 0.12 : 0.75)
+            .frame(width: size.width * settings.edgeWidth, height: size.height)
+    }
+}

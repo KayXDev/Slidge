@@ -1,0 +1,116 @@
+import ServiceManagement
+import SlidgeCore
+import SwiftUI
+
+enum Control: String, CaseIterable, Identifiable {
+    case brightness, volume, none
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .brightness: return L("Brightness", "Brillo")
+        case .volume: return L("Volume", "Volumen")
+        case .none: return L("Nothing", "Nada")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .brightness: return "sun.max.fill"
+        case .volume: return "speaker.wave.3.fill"
+        case .none: return "circle.slash"
+        }
+    }
+
+    var colors: [Color] {
+        switch self {
+        case .brightness: return [Color(hex: 0xFF8A3D), Color(hex: 0xFFE27A)]
+        case .volume: return [Color(hex: 0x5B6CFF), Color(hex: 0x7FE0FF)]
+        case .none: return [.gray.opacity(0.5), .gray]
+        }
+    }
+}
+
+enum HUDStyle: String, CaseIterable, Identifiable {
+    case flow, wings
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .flow: return L("Drop", "Gota")
+        case .wings: return L("Wings", "Alas")
+        }
+    }
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
+    }
+}
+
+final class Settings: ObservableObject {
+    static let shared = Settings()
+    private let store = UserDefaults.standard
+
+    @Published var enabled: Bool { didSet { save("enabled", enabled) } }
+    @Published var left: Control { didSet { save("left", left.rawValue) } }
+    @Published var right: Control { didSet { save("right", right.rawValue) } }
+    @Published var edgeWidth: Double { didSet { save("edgeWidth", edgeWidth) } }
+    @Published var sensitivity: Double { didSet { save("sensitivity", sensitivity) } }
+    @Published var haptics: Bool { didSet { save("haptics", haptics) } }
+    @Published var freezeCursor: Bool { didSet { save("freezeCursor", freezeCursor) } }
+    @Published var style: HUDStyle { didSet { save("style", style.rawValue) } }
+    @Published var showPercent: Bool { didSet { save("showPercent", showPercent) } }
+    @Published var glow: Bool { didSet { save("glow", glow) } }
+    @Published var menuBarIcon: Bool { didSet { save("menuBarIcon", menuBarIcon) } }
+
+    /// Called after any change that the gesture thread needs to know about.
+    var onChange: (() -> Void)?
+
+    private init() {
+        store.register(defaults: [
+            "enabled": true, "left": "brightness", "right": "volume",
+            "edgeWidth": 0.09, "sensitivity": 1.0, "haptics": true, "freezeCursor": true,
+            "style": "flow", "showPercent": true, "glow": true, "menuBarIcon": true,
+        ])
+        enabled = store.bool(forKey: "enabled")
+        left = Control(rawValue: store.string(forKey: "left") ?? "") ?? .brightness
+        right = Control(rawValue: store.string(forKey: "right") ?? "") ?? .volume
+        edgeWidth = min(0.2, max(0.04, store.double(forKey: "edgeWidth")))
+        sensitivity = min(2, max(0.4, store.double(forKey: "sensitivity")))
+        haptics = store.bool(forKey: "haptics")
+        freezeCursor = store.bool(forKey: "freezeCursor")
+        style = HUDStyle(rawValue: store.string(forKey: "style") ?? "") ?? .flow
+        showPercent = store.bool(forKey: "showPercent")
+        glow = store.bool(forKey: "glow")
+        menuBarIcon = store.bool(forKey: "menuBarIcon")
+    }
+
+    private func save(_ key: String, _ value: Any) {
+        store.set(value, forKey: key)
+        onChange?()
+    }
+
+    func control(for edge: Edge) -> Control { edge == .left ? left : right }
+
+    var gestureConfig: GestureConfig {
+        var c = GestureConfig()
+        c.edgeWidth = edgeWidth
+        c.sensitivity = sensitivity
+        c.leftEnabled = left != .none
+        c.rightEnabled = right != .none
+        return c
+    }
+
+    var launchAtLogin: Bool {
+        get { SMAppService.mainApp.status == .enabled }
+        set {
+            objectWillChange.send()
+            do {
+                if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                NSLog("Slidge: launch at login failed: \(error.localizedDescription)")
+            }
+        }
+    }
+}

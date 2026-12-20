@@ -1,0 +1,268 @@
+import AppKit
+import SlidgeCore
+import SwiftUI
+
+struct NotchMetrics: Equatable {
+    var width: CGFloat
+    var height: CGFloat
+    var hasNotch: Bool
+
+    init(width: CGFloat, height: CGFloat, hasNotch: Bool) {
+        self.width = width; self.height = height; self.hasNotch = hasNotch
+    }
+
+    init(screen: NSScreen) {
+        if screen.safeAreaInsets.top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
+            width = screen.frame.width - l.width - r.width
+            height = screen.safeAreaInsets.top
+            hasNotch = true
+        } else {
+            width = 180
+            height = 0
+            hasNotch = false
+        }
+    }
+}
+
+final class HUDModel: ObservableObject {
+    @Published var control = Control.brightness
+    @Published var value = 0.5
+    @Published var stretch = 0.0
+    @Published var available = true
+    @Published var open = false
+    @Published var notch = NotchMetrics(width: 190, height: 32, hasNotch: true)
+}
+
+/// The notch silhouette: small outward curves where it meets the top of the
+/// screen, large rounded corners at the bottom.
+struct NotchShape: Shape {
+    var topRadius: CGFloat
+    var bottomRadius: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { .init(topRadius, bottomRadius) }
+        set { topRadius = newValue.first; bottomRadius = newValue.second }
+    }
+
+    func path(in r: CGRect) -> Path {
+        let t = max(0, min(topRadius, r.height / 2, r.width / 4))
+        let b = max(0, min(bottomRadius, r.height - t, (r.width - 2 * t) / 2))
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        p.addQuadCurve(to: CGPoint(x: r.minX + t, y: r.minY + t), control: CGPoint(x: r.minX + t, y: r.minY))
+        p.addLine(to: CGPoint(x: r.minX + t, y: r.maxY - b))
+        p.addQuadCurve(to: CGPoint(x: r.minX + t + b, y: r.maxY), control: CGPoint(x: r.minX + t, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.maxX - t - b, y: r.maxY))
+        p.addQuadCurve(to: CGPoint(x: r.maxX - t, y: r.maxY - b), control: CGPoint(x: r.maxX - t, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.maxX - t, y: r.minY + t))
+        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY), control: CGPoint(x: r.maxX - t, y: r.minY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct HUDView: View {
+    @ObservedObject var model: HUDModel
+    @ObservedObject var settings: Settings
+
+    private static let spring = Animation.spring(response: 0.38, dampingFraction: 0.74)
+    private static let follow = Animation.interactiveSpring(response: 0.16, dampingFraction: 0.86)
+
+    private var size: CGSize {
+        let n = model.notch
+        guard model.open else { return CGSize(width: n.width, height: n.height) }
+        let pull = CGFloat(model.stretch)
+        switch settings.style {
+        case .flow:
+            return CGSize(width: max(n.width + 110, 300) - abs(pull) * 10, height: n.height + 54 + abs(pull) * 16)
+        case .wings:
+            return CGSize(width: n.width + 168 + abs(pull) * 22, height: max(n.height, 32) + 12)
+        }
+    }
+
+    var body: some View {
+        let shape = NotchShape(topRadius: model.open ? 10 : 5, bottomRadius: model.open ? 24 : 10)
+        ZStack(alignment: .bottom) {
+            shape.fill(.black)
+            content
+                .opacity(model.open ? 1 : 0)
+                .scaleEffect(model.open ? 1 : 0.8, anchor: .top)
+                .blur(radius: model.open ? 0 : 6)
+        }
+        .frame(width: size.width, height: size.height)
+        .clipShape(shape)
+        .background {
+            if settings.glow {
+                shape.fill(model.control.colors[0])
+                    .blur(radius: 22)
+                    .opacity(model.open ? 0.2 + 0.3 * model.value : 0)
+            }
+        }
+        // Without a notch there is nothing to hide behind, so it fades as well.
+        .opacity(model.open || model.notch.hasNotch ? 1 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(Self.spring, value: model.open)
+        .animation(Self.spring, value: model.control)
+        .animation(Self.follow, value: model.value)
+        .animation(Self.spring, value: model.stretch)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch settings.style {
+        case .flow:
+            HStack(spacing: 12) {
+                icon.frame(width: 26)
+                bar.frame(height: 10)
+                if settings.showPercent { percent.frame(width: 44, alignment: .trailing) }
+            }
+            .padding(.horizontal, 28)
+            .frame(height: 54)
+        case .wings:
+            VStack(spacing: 0) {
+                HStack {
+                    icon.frame(width: 60)
+                    Spacer()
+                    if settings.showPercent { percent.frame(width: 60) }
+                }
+                .padding(.horizontal, 12)
+                .frame(height: max(model.notch.height, 32))
+                bar.frame(height: 4).padding(.horizontal, 28).padding(.bottom, 8)
+            }
+        }
+    }
+
+    private var icon: some View {
+        Image(systemName: symbol, variableValue: model.control == .volume ? model.value : 1)
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(LinearGradient(colors: model.control.colors, startPoint: .bottom, endPoint: .top))
+            .contentTransition(.symbolEffect(.replace))
+            .rotationEffect(.degrees(model.control == .brightness ? model.value * 90 : 0))
+            .scaleEffect(0.86 + 0.22 * model.value)
+    }
+
+    private var symbol: String {
+        switch model.control {
+        case .brightness: return model.value < 0.35 ? "sun.min.fill" : "sun.max.fill"
+        case .volume: return !model.available || model.value == 0 ? "speaker.slash.fill" : "speaker.wave.3.fill"
+        case .none: return "circle.slash"
+        }
+    }
+
+    private var bar: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.14))
+                Capsule()
+                    .fill(LinearGradient(colors: model.control.colors, startPoint: .leading, endPoint: .trailing))
+                    .frame(width: model.value <= 0 ? 0 : max(g.size.height, g.size.width * model.value))
+                    .shadow(color: model.control.colors[1].opacity(settings.glow ? 0.6 : 0), radius: 5)
+            }
+        }
+    }
+
+    private var percent: some View {
+        Text(model.available ? "\(Int((model.value * 100).rounded()))" : "—")
+            .font(.system(size: 15, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .contentTransition(.numericText(value: model.value))
+    }
+}
+
+@MainActor
+final class HUDController {
+    static let canvas = CGSize(width: 560, height: 170)
+
+    let model = HUDModel()
+    private var panel: NSPanel?
+    private var closeWork: DispatchWorkItem?
+    private var hideWork: DispatchWorkItem?
+    private var demoTask: Task<Void, Never>?
+
+    private func makePanel() -> NSPanel {
+        let p = NSPanel(contentRect: CGRect(origin: .zero, size: Self.canvas),
+                        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = false
+        p.ignoresMouseEvents = true
+        p.hidesOnDeactivate = false
+        p.isReleasedWhenClosed = false
+        p.level = .screenSaver
+        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        let host = NSHostingView(rootView: HUDView(model: model, settings: .shared))
+        host.sizingOptions = []
+        // The canvas touches the top of the screen: the notch is not a margin.
+        host.safeAreaRegions = []
+        p.contentView = host
+        return p
+    }
+
+    private var screen: NSScreen? {
+        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main
+    }
+
+    func show(_ control: Control, value: Double, overshoot: Double, available: Bool = true) {
+        closeWork?.cancel()
+        hideWork?.cancel()
+        hideWork = nil
+
+        if model.control != control { model.control = control }
+        if model.available != available { model.available = available }
+        let stretch = tanh(overshoot * 4)
+        if model.stretch != stretch { model.stretch = stretch }
+        if model.value != value { model.value = value }
+        guard !model.open else { return }
+
+        guard let screen else { return }
+        let p = panel ?? makePanel()
+        panel = p
+        model.notch = NotchMetrics(screen: screen)
+        p.setFrame(CGRect(x: screen.frame.midX - Self.canvas.width / 2, y: screen.frame.maxY - Self.canvas.height,
+                          width: Self.canvas.width, height: Self.canvas.height), display: true)
+        p.orderFrontRegardless()
+        // One turn later, so the closed state is drawn first and there is
+        // something to animate from.
+        DispatchQueue.main.async { self.model.open = true }
+    }
+
+    func dismiss(after delay: TimeInterval = 0.9) {
+        model.stretch = 0
+        closeWork?.cancel()
+        let close = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.close() }
+        }
+        closeWork = close
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: close)
+    }
+
+    private func close() {
+        model.open = false
+        let hide = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.panel?.orderOut(nil) }
+        }
+        hideWork = hide
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: hide)
+    }
+
+    /// Plays the animation without touching the real brightness or volume.
+    func demo() {
+        demoTask?.cancel()
+        demoTask = Task { [weak self] in
+            let start = Date()
+            while !Task.isCancelled {
+                let t = Date().timeIntervalSince(start)
+                guard let self, t < 2.4 else { break }
+                let control: Control = t < 1.2 ? .brightness : .volume
+                let phase = (t < 1.2 ? t : t - 1.2) / 1.2
+                self.show(control, value: 0.5 - 0.45 * cos(phase * .pi), overshoot: 0)
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+            if !Task.isCancelled { self?.dismiss() }
+        }
+    }
+
+    /// A real slide takes over from the demo.
+    func stopDemo() { demoTask?.cancel() }
+}

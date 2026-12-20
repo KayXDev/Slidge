@@ -1,0 +1,34 @@
+#!/bin/bash
+# Builds dist/Slidge.app and dist/Slidge.dmg. Needs only Xcode or its command line tools.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+VERSION=$(cat VERSION)
+APP=dist/Slidge.app
+BINARIES=()
+for arch in arm64 x86_64; do
+  swift build -c release --arch "$arch" --product Slidge
+  BINARIES+=("$(swift build -c release --arch "$arch" --show-bin-path)/Slidge")
+done
+
+rm -rf dist
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+lipo -create "${BINARIES[@]}" -output "$APP/Contents/MacOS/Slidge"
+
+ICONSET=$(mktemp -d)/Slidge.iconset
+mkdir -p "$ICONSET"
+for size in 16 32 128 256 512; do
+  sips -z $size $size Assets/icon.png --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+  sips -z $((size * 2)) $((size * 2)) Assets/icon.png --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Slidge.icns"
+
+sed "s/__VERSION__/$VERSION/g" Assets/Info.plist > "$APP/Contents/Info.plist"
+codesign --force --sign - "$APP"
+codesign --verify --strict "$APP"
+
+STAGE=$(mktemp -d)
+cp -R "$APP" "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+hdiutil create -volname Slidge -srcfolder "$STAGE" -ov -format UDZO dist/Slidge.dmg >/dev/null
+echo "Built $APP and dist/Slidge.dmg ($VERSION)"

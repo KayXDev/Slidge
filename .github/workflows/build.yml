@@ -1,0 +1,41 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: swift test
+      - name: Build app and disk image
+        run: ./scripts/build.sh
+      - name: Launch and draw the interface
+        run: |
+          dist/Slidge.app/Contents/MacOS/Slidge --snapshot "$PWD/dist/snapshots" &
+          pid=$!
+          for _ in $(seq 30); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          if kill -0 $pid 2>/dev/null; then kill $pid; echo "Snapshot timed out"; exit 1; fi
+          wait $pid
+          test -s dist/snapshots/settings.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Slidge
+          path: |
+            dist/Slidge.dmg
+            dist/snapshots
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(cat VERSION)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag already published"
+          else
+            gh release create "$tag" dist/Slidge.dmg --target "$GITHUB_SHA" --title "Slidge $tag" --generate-notes
+          fi
