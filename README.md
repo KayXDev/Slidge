@@ -16,15 +16,20 @@ Slide one finger up or down the **left edge** to change the brightness, or the *
 
 ## Install
 
-Paste this in Terminal. It builds Slidge on your Mac, puts it in Applications and opens it:
+<p><a href="https://github.com/KayXDev/Slidge/releases/latest/download/Slidge.dmg"><b>⬇ Download Slidge.dmg</b></a> (Apple silicon, macOS 14 or later)</p>
+
+1. Open `Slidge.dmg` and drag **Slidge** onto **Applications**.
+2. Open Slidge. The app is not notarized by Apple, so macOS blocks it the first time: close the warning, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. This is only needed once.
+
+Slidge asks for no permissions and never connects to the internet.
+
+### Intel Macs, or if you prefer to build it
 
 ```bash
 git clone https://github.com/KayXDev/Slidge.git && ./Slidge/scripts/install.sh
 ```
 
-If macOS offers to install the command line developer tools, accept, wait for it to finish and run the command again.
-
-Needs macOS 14 or later. Slidge asks for no permissions and never connects to the internet.
+This needs Apple's command line developer tools. If macOS offers to install them, accept, wait for it to finish and run the command again. An app built this way opens without the warning.
 
 ## Development
 
