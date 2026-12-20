@@ -26,7 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         monitor.start()
         UpdateChecker.shared.checkIfDue()
 
-        if !UserDefaults.standard.bool(forKey: "launchedBefore") {
+        if UpdateChecker.fakeVersion != nil {
+            openSettings()
+        } else if !UserDefaults.standard.bool(forKey: "launchedBefore") {
             UserDefaults.standard.set(true, forKey: "launchedBefore")
             openSettings()
             Task {

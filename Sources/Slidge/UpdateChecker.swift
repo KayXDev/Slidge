@@ -33,8 +33,22 @@ final class UpdateChecker: ObservableObject {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     }
 
+    /// Test mode: launching with `--fake-update 9.9.9` pretends that version exists,
+    /// so the banner can be checked without publishing a release.
+    static var fakeVersion: String? {
+        guard let i = CommandLine.arguments.firstIndex(of: "--fake-update"), i + 1 < CommandLine.arguments.count else {
+            return nil
+        }
+        return CommandLine.arguments[i + 1]
+    }
+
     /// Checks GitHub, but at most once every 24 hours.
     func checkIfDue() {
+        if let fake = Self.fakeVersion {
+            dismissedVersion = nil
+            latest = Release(version: fake, page: URL(string: "https://github.com/KayXDev/Slidge/releases/latest")!)
+            return
+        }
         guard let current = Self.currentVersion, current != "0" else { return }
         if let last = defaults.object(forKey: "lastUpdateCheck") as? Date,
            Date().timeIntervalSince(last) < Self.interval {
