@@ -8,12 +8,16 @@ final class LiveContacts: ObservableObject {
 struct SettingsView: View {
     @ObservedObject var settings: Settings
     @ObservedObject var live: LiveContacts
+    @ObservedObject private var updates = UpdateChecker.shared
     var deviceCount: Int
     var onColor: (Control) -> Void
     var onDemo: () -> Void
 
     var body: some View {
         VStack(spacing: 18) {
+            if let release = updates.banner {
+                updateBanner(release)
+            }
             header
             HStack(alignment: .center, spacing: 18) {
                 EdgePicker(settings: settings, title: L("Left edge", "Lado izquierdo"), selection: $settings.left)
@@ -52,6 +56,28 @@ struct SettingsView: View {
             Toggle("", isOn: $settings.enabled).toggleStyle(.switch).labelsHidden()
                 .accessibilityLabel(L("Enable Slidge", "Activar Slidge"))
         }
+    }
+
+    private func updateBanner(_ release: UpdateChecker.Release) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 22))
+                .foregroundStyle(Color(hex: 0x6C8CFF))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(format: L("Slidge %@ is available", "Slidge %@ está disponible"), release.version))
+                    .font(.system(size: 13, weight: .semibold))
+                Text(L("Download it to get the latest changes.", "Descárgala para tener los últimos cambios."))
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(L("Download", "Descargar")) { NSWorkspace.shared.open(release.page) }
+            Button { updates.dismiss() } label: { Image(systemName: "xmark") }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(L("Dismiss", "Cerrar aviso"))
+        }
+        .padding(14)
+        .background(Color(hex: 0x6C8CFF).opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var status: String {

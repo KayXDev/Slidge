@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private let live = LiveContacts()
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
+    private var updateSink: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
@@ -23,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         settings.onChange = { [weak self] in self?.settingsChanged() }
         settingsChanged()
         monitor.start()
+        UpdateChecker.shared.checkIfDue()
 
         if !UserDefaults.standard.bool(forKey: "launchedBefore") {
             UserDefaults.standard.set(true, forKey: "launchedBefore")
@@ -121,11 +123,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                      onDemo: { [weak self] in self?.hud.demo() })
             window?.delegate = self
             window?.center()
+            // The update banner appears after the window is up, so grow the window to fit it.
+            updateSink = UpdateChecker.shared.objectWillChange
+                .receive(on: RunLoop.main)
+                .sink { [weak self] _ in self?.fitWindow() }
         }
+        UpdateChecker.shared.checkIfDue()
         monitor.setStreaming(true)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Resizes the settings window to its content, keeping its top edge in place.
+    private func fitWindow() {
+        guard let window, let content = window.contentView else { return }
+        let height = content.fittingSize.height
+        guard abs(content.frame.height - height) > 0.5 else { return }
+        let top = window.frame.maxY
+        window.setContentSize(NSSize(width: content.fittingSize.width, height: height))
+        window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
     }
 
     static func makeWindow(settings: Settings, live: LiveContacts, devices: Int,
