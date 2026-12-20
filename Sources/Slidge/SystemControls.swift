@@ -10,22 +10,41 @@ protocol LevelControl: Sendable {
 }
 
 struct BrightnessControl: LevelControl {
-    /// The built-in display when there is one, otherwise the main display.
-    private var display: CGDirectDisplayID {
+    /// The built-in display, when this Mac has one.
+    private var builtIn: CGDirectDisplayID? {
         var ids = [CGDirectDisplayID](repeating: 0, count: 16)
         var count: UInt32 = 0
-        guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return CGMainDisplayID() }
-        return ids.prefix(Int(count)).first { CGDisplayIsBuiltin($0) != 0 } ?? CGMainDisplayID()
+        guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return nil }
+        return ids.prefix(Int(count)).first { CGDisplayIsBuiltin($0) != 0 }
     }
 
+    /// The built-in display when there is one, otherwise the main display.
+    private var display: CGDirectDisplayID { builtIn ?? CGMainDisplayID() }
+
+    /// Reads the built-in display, and refreshes the external monitors' values
+    /// so that the changes that follow start from where they really are.
     func read() -> Double? {
-        let id = display
-        var value: Float = 0
-        guard SLBrightnessAvailable(id), SLBrightnessGet(id, &value) else { return nil }
-        return Double(value)
+        var external: Float = 0
+        let externalOK = SLExternalBrightnessRefresh(&external)
+        if let id = builtIn {
+            var value: Float = 0
+            if SLBrightnessAvailable(id), SLBrightnessGet(id, &value) { return Double(value) }
+        }
+        return externalOK ? Double(external) : nil
     }
 
-    func write(_ value: Double) { _ = SLBrightnessSet(display, Float(value)) }
+    /// The built-in display moves to the new value. External monitors move by the
+    /// same amount, so each one keeps its own relative brightness.
+    func write(_ value: Double) {
+        guard let id = builtIn else {
+            if !SLBrightnessSet(display, Float(value)) { _ = SLExternalBrightnessSet(Float(value)) }
+            return
+        }
+        var before: Float = 0
+        let known = SLBrightnessGet(id, &before)
+        _ = SLBrightnessSet(id, Float(value))
+        if known { _ = SLExternalBrightnessShift(Float(value) - before) }
+    }
 }
 
 struct VolumeControl: LevelControl {

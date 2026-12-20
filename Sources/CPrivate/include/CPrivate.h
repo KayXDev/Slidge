@@ -47,4 +47,11 @@ bool SLBrightnessAvailable(CGDirectDisplayID display);
 bool SLBrightnessGet(CGDirectDisplayID display, float *value);
 bool SLBrightnessSet(CGDirectDisplayID display, float value);
 
+/// External monitors that answer DDC/CI. Values are 0...1. Refresh reads their
+/// current brightness and returns false when none answered. Set writes an
+/// absolute value, Shift adds a change. All return false when nothing was written.
+bool SLExternalBrightnessRefresh(float *value);
+bool SLExternalBrightnessSet(float value);
+bool SLExternalBrightnessShift(float delta);
+
 #endif
