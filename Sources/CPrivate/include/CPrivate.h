@@ -39,6 +39,10 @@ bool SLMultitouchAvailable(void);
 int SLMultitouchStart(SLContactCallback callback);
 void SLMultitouchStop(void);
 
+/// Clicks the haptic motor of one trackpad, or of all of them when device is
+/// NULL. Returns false when no motor answered. Safe to call from any thread.
+bool SLHapticTick(void *device, bool strong);
+
 bool SLBrightnessAvailable(CGDirectDisplayID display);
 bool SLBrightnessGet(CGDirectDisplayID display, float *value);
 bool SLBrightnessSet(CGDirectDisplayID display, float value);

@@ -48,11 +48,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func handle(_ update: SlideUpdate) {
         hud.stopDemo()
         switch update {
-        case let .level(control, level, tick):
+        case let .level(control, level):
             hud.show(control, value: level.value, overshoot: level.overshoot)
-            if tick, settings.haptics {
-                NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-            }
         case let .unavailable(control):
             hud.show(control, value: 0, overshoot: 0, available: false)
         case .ended:

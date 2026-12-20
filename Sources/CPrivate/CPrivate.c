@@ -1,5 +1,6 @@
 #include "CPrivate.h"
 #include <dlfcn.h>
+#include <pthread.h>
 #include <stddef.h>
 
 _Static_assert(sizeof(SLTouch) == 96, "Unexpected contact layout");
@@ -11,6 +12,17 @@ static void (*mtUnregister)(void *, SLContactCallback);
 static int (*mtStart)(void *, int);
 static int (*mtStop)(void *);
 static int (*mtFamily)(void *, int *);
+static int (*mtDeviceID)(void *, uint64_t *);
+
+static CFTypeRef (*actCreate)(uint64_t);
+static int (*actOpen)(CFTypeRef);
+static int (*actClose)(CFTypeRef);
+static int (*actActuate)(CFTypeRef, int32_t, uint32_t, float, float);
+
+#define MAX_MOTORS 8
+static struct { void *device; CFTypeRef actuator; } motors[MAX_MOTORS];
+static int motorCount;
+static pthread_mutex_t motorLock = PTHREAD_MUTEX_INITIALIZER;
 
 static int (*dsGet)(CGDirectDisplayID, float *);
 static int (*dsSet)(CGDirectDisplayID, float);
@@ -31,6 +43,11 @@ static void loadMultitouch(void) {
     mtStart = dlsym(h, "MTDeviceStart");
     mtStop = dlsym(h, "MTDeviceStop");
     mtFamily = dlsym(h, "MTDeviceGetFamilyID");
+    mtDeviceID = dlsym(h, "MTDeviceGetDeviceID");
+    actCreate = dlsym(h, "MTActuatorCreateFromDeviceID");
+    actOpen = dlsym(h, "MTActuatorOpen");
+    actClose = dlsym(h, "MTActuatorClose");
+    actActuate = dlsym(h, "MTActuatorActuate");
 }
 
 static void loadDisplay(void) {
@@ -50,6 +67,45 @@ static bool isMouse(void *device) {
     return family == 112 || family == 113; // Magic Mouse 1 and 2
 }
 
+static void openMotor(void *device) {
+    uint64_t identifier = 0;
+    if (!mtDeviceID || !actCreate || !actOpen || !actClose || !actActuate) return;
+    if (mtDeviceID(device, &identifier) != 0) return;
+    CFTypeRef actuator = actCreate(identifier);
+    if (!actuator) return;
+    pthread_mutex_lock(&motorLock);
+    if (motorCount < MAX_MOTORS && actOpen(actuator) == 0) {
+        motors[motorCount].device = device;
+        motors[motorCount].actuator = actuator;
+        motorCount++;
+    } else {
+        CFRelease(actuator);
+    }
+    pthread_mutex_unlock(&motorLock);
+}
+
+static void closeMotors(void) {
+    pthread_mutex_lock(&motorLock);
+    for (int i = 0; i < motorCount; i++) {
+        actClose(motors[i].actuator);
+        CFRelease(motors[i].actuator);
+    }
+    motorCount = 0;
+    pthread_mutex_unlock(&motorLock);
+}
+
+bool SLHapticTick(void *device, bool strong) {
+    bool played = false;
+    pthread_mutex_lock(&motorLock);
+    for (int i = 0; i < motorCount; i++) {
+        if (device && motors[i].device != device) continue;
+        // Built-in waveforms: 4 is a medium click, 6 a strong one.
+        if (actActuate(motors[i].actuator, strong ? 6 : 4, 0, 0, 0) == 0) played = true;
+    }
+    pthread_mutex_unlock(&motorLock);
+    return played;
+}
+
 bool SLMultitouchAvailable(void) {
     loadMultitouch();
     return mtCreateList && mtRegister && mtUnregister && mtStart && mtStop;
@@ -66,6 +122,7 @@ int SLMultitouchStart(SLContactCallback callback) {
         if (isMouse(device)) continue;
         mtRegister(device, callback);
         mtStart(device, 0);
+        openMotor(device);
         started++;
     }
     devices = list;
@@ -75,6 +132,7 @@ int SLMultitouchStart(SLContactCallback callback) {
 
 void SLMultitouchStop(void) {
     if (!devices) return;
+    closeMotors();
     for (CFIndex i = 0; i < CFArrayGetCount(devices); i++) {
         void *device = (void *)CFArrayGetValueAtIndex(devices, i);
         if (isMouse(device)) continue;

@@ -5,7 +5,7 @@ import SlidgeCore
 
 /// What the gesture thread tells the interface. Delivered on the main queue.
 enum SlideUpdate {
-    case level(Control, Level, tick: Bool)
+    case level(Control, Level)
     case unavailable(Control)
     case ended
 }
@@ -25,6 +25,8 @@ final class TrackpadMonitor: @unchecked Sendable {
     private var controls: [PadEdge: Control] = [:]
     private var enabled = true
     private var freezeCursor = true
+    private var haptics = true
+    private let hapticQueue = DispatchQueue(label: "slidge.haptics", qos: .userInteractive)
     private var streamsContacts = false
 
     private var level: Level?
@@ -41,6 +43,7 @@ final class TrackpadMonitor: @unchecked Sendable {
         controls = [.left: s.left, .right: s.right]
         enabled = s.enabled
         freezeCursor = s.freezeCursor
+        haptics = s.haptics
         if !enabled { gestures.removeAll(); release() }
         lock.unlock()
     }
@@ -117,7 +120,7 @@ final class TrackpadMonitor: @unchecked Sendable {
         var gesture = gestures[device] ?? EdgeGesture()
         let event = gesture.update(contacts, config: config, blocked: Self.isBusy)
         gestures[device] = gesture
-        if let event { process(event) }
+        if let event { process(event, on: device) }
     }
 
     /// True while the button is down or just after a key press, when a touch on
@@ -127,7 +130,7 @@ final class TrackpadMonitor: @unchecked Sendable {
             || CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 0.35
     }
 
-    private func process(_ event: GestureEvent) {
+    private func process(_ event: GestureEvent, on device: UnsafeMutableRawPointer) {
         switch event {
         case .armed:
             cursorAnchor = CGEvent(source: nil)?.location
@@ -141,7 +144,7 @@ final class TrackpadMonitor: @unchecked Sendable {
                 return
             }
             level = Level(current)
-            send(.level(control, Level(current), tick: false))
+            send(.level(control, Level(current)))
 
         case let .changed(edge, delta):
             holdCursor()
@@ -150,7 +153,8 @@ final class TrackpadMonitor: @unchecked Sendable {
             let tick = current.move(by: delta)
             level = current
             if current.value != old { writer.write(current.value, to: target) }
-            send(.level(control, current, tick: tick))
+            if tick, haptics { click(device, strong: current.value == 0 || current.value == 1) }
+            send(.level(control, current))
 
         case .ended:
             release()
@@ -158,6 +162,17 @@ final class TrackpadMonitor: @unchecked Sendable {
 
         case .cancelled:
             cursorAnchor = nil
+        }
+    }
+
+    /// The public haptics API only plays for the frontmost app, and Slidge is
+    /// nearly always in the background, so the motor is driven directly.
+    func click(_ device: UnsafeMutableRawPointer? = nil, strong: Bool) {
+        hapticQueue.async {
+            guard !SLHapticTick(device, strong) else { return }
+            DispatchQueue.main.async {
+                NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            }
         }
     }
 

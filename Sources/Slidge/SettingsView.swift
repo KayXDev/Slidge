@@ -62,6 +62,9 @@ struct SettingsView: View {
             SliderRow(title: L("Edge width", "Ancho del lateral"), value: $settings.edgeWidth, range: 0.04...0.2,
                       label: "\(Int((settings.edgeWidth * 100).rounded())) %")
             ToggleRow(title: L("Haptic ticks", "Vibración al deslizar"), isOn: $settings.haptics)
+                .onChange(of: settings.haptics) { _, on in
+                    if on { TrackpadMonitor.shared.click(strong: true) }
+                }
             ToggleRow(title: L("Hold the cursor still", "Dejar quieto el cursor"), isOn: $settings.freezeCursor)
         }
     }

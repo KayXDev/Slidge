@@ -35,6 +35,6 @@ swift test           # runs the gesture tests (needs Xcode)
 
 ## How it works
 
-macOS has no public API for raw trackpad contacts or for the built-in display's brightness, so Slidge uses two private frameworks, `MultitouchSupport` and `DisplayServices`. That means it cannot go on the App Store, and a future macOS could break it. Volume uses Core Audio.
+macOS has no public API for raw trackpad contacts or for the built-in display's brightness, so Slidge uses two private frameworks, `MultitouchSupport` (which also drives the haptic motor) and `DisplayServices`. That means it cannot go on the App Store, and a future macOS could break it. Volume uses Core Audio.
 
 Brightness control applies to the built-in display. Outputs with no software volume, such as many HDMI monitors, show a dash instead of a level.
