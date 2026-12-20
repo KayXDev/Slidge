@@ -1,45 +1,106 @@
-<p align="center"><img src="Assets/icon.png" width="160" alt="Slidge icon"></p>
-<h1 align="center">Slidge</h1>
-<p align="center">The edges of your Mac trackpad are now sliders.</p>
+<div align="center">
 
-Slide one finger up or down the **left edge** to change the brightness, or the **right edge** to change the volume. The level flows out of the notch while you slide and tucks back in when you let go.
+<img src="Assets/icon.png" width="128" alt="">
+
+# Slidge
+
+**Brightness and volume at the edges of your Mac trackpad.**
+
+[![Release](https://img.shields.io/github/v/release/KayXDev/Slidge?label=release&color=5B6CFF)](https://github.com/KayXDev/Slidge/releases/latest)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-1C1D24)
+![Apple silicon](https://img.shields.io/badge/Apple%20silicon-M1%20or%20later-1C1D24)
+![Swift](https://img.shields.io/badge/Swift-native-FF8A3D)
+
+[Download](https://github.com/KayXDev/Slidge/releases/latest) · [Features](#features) · [Installation](#installation) · [FAQ](#faq)
+
+<img src="Assets/overview.png" width="820" alt="Illustration: sliding up the left edge of the trackpad raises the brightness, sliding up the right edge raises the volume, and the level appears from the notch">
+
+</div>
+
+## Overview
+
+Slide one finger up or down the edge of the trackpad to adjust brightness or volume. The level flows out of the notch while you slide and disappears when you lift your finger.
+
+Slidge is a small native app that lives in the menu bar. It needs no permissions, has no account and never connects to the internet.
 
 ## Features
 
-- Continuous control that follows your finger, not 16 fixed steps
-- Two notch animations, with optional glow and percentage
-- A light haptic tick every 10 % and at both ends
-- The cursor stays where it was while you slide
-- Two-finger scrolling, clicking, dragging and typing are left alone
-- Choose what each edge does, its width and its speed, with a live view of your fingers
-- Works without a notch too. English and Spanish
+| | |
+|---|---|
+| **Continuous control** | The level follows your finger instead of jumping through 16 steps. |
+| **Notch animation** | Two styles, Drop and Wings, with optional glow and percentage. Macs without a notch are supported too. |
+| **Haptic feedback** | A light tick every 10 % and a stronger one at both ends. |
+| **No accidental changes** | Two-finger scrolling, clicking, dragging and typing are ignored, and the cursor stays still while you slide. |
+| **Configurable edges** | Choose what each edge does, how wide it is and how fast it responds, with a live view of your fingers. |
+| **Two languages** | English and Spanish, following your system language. |
 
-## Install
+## Installation
 
-<p><a href="https://github.com/KayXDev/Slidge/raw/main/download/Slidge.dmg"><b>⬇ Download Slidge.dmg</b></a> 1.0.1 (Apple silicon, macOS 14 or later)</p>
+1. Download `Slidge.dmg` from the [latest release](https://github.com/KayXDev/Slidge/releases/latest).
+2. Open it and drag **Slidge** onto **Applications**.
+3. Open Slidge. macOS blocks it the first time because it is not notarized by Apple. Go to **System Settings → Privacy & Security** and click **Open Anyway**. You only need to do this once.
 
-1. Open `Slidge.dmg` and drag **Slidge** onto **Applications**.
-2. Open Slidge. The app is not notarized by Apple, so macOS blocks it the first time: close the warning, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. This is only needed once.
+**Requirements:** a Mac with Apple silicon and macOS 14 Sonoma or later. For Intel Macs, see [Building from source](#building-from-source).
 
-Slidge asks for no permissions and never connects to the internet.
+## Usage
 
-### Intel Macs, or if you prefer to build it
+| Gesture | Default action |
+|---|---|
+| Slide along the **left** edge | Brightness |
+| Slide along the **right** edge | Volume |
+
+Open the settings from the menu bar icon. If you have hidden the icon, open Slidge again from Applications.
+
+## FAQ
+
+<details>
+<summary><b>I don't feel any vibration</b></summary>
+<br>
+Check that <b>Force Click and haptic feedback</b> is on in System Settings → Trackpad, and that <b>Haptic ticks</b> is on in Slidge.
+</details>
+
+<details>
+<summary><b>The level shows a dash</b></summary>
+<br>
+The current output has no software volume, as with many HDMI monitors, so it cannot be adjusted from the Mac.
+</details>
+
+<details>
+<summary><b>Does it work with external displays?</b></summary>
+<br>
+Brightness applies to the built-in display. Volume applies to whichever output is selected.
+</details>
+
+<details>
+<summary><b>Why isn't it on the App Store?</b></summary>
+<br>
+macOS has no public API for raw trackpad contacts or for the built-in display's brightness. Slidge relies on private Apple frameworks, which the App Store does not allow and which a future macOS update could change.
+</details>
+
+## Building from source
+
+This builds Slidge for your Mac, installs it in Applications and opens it:
 
 ```bash
-git clone https://github.com/KayXDev/Slidge.git && ./Slidge/scripts/install.sh
+git clone https://github.com/KayXDev/Slidge.git
+./Slidge/scripts/install.sh
 ```
 
-This needs Apple's command line developer tools. If macOS offers to install them, accept, wait for it to finish and run the command again. An app built this way opens without the warning.
+It needs Apple's command line developer tools. If macOS offers to install them, accept and run the script again when it finishes.
 
-## Development
+| Command | Result |
+|---|---|
+| `./scripts/build.sh` | Universal `Slidge.app` and `Slidge.dmg` in `dist/` |
+| `swift test` | Runs the gesture tests (needs Xcode) |
 
-```bash
-./scripts/build.sh   # creates a universal dist/Slidge.app and dist/Slidge.dmg
-swift test           # runs the gesture tests (needs Xcode)
-```
+### Project structure
 
-## How it works
+| Path | Contents |
+|---|---|
+| `Sources/SlidgeCore` | Gesture recognition, with no system dependencies |
+| `Sources/Slidge` | App, notch animation, settings, brightness and volume |
+| `Sources/CPrivate` | Bridge to Apple's `MultitouchSupport` and `DisplayServices` |
 
-macOS has no public API for raw trackpad contacts or for the built-in display's brightness, so Slidge uses two private frameworks, `MultitouchSupport` (which also drives the haptic motor) and `DisplayServices`. That means it cannot go on the App Store, and a future macOS could break it. Volume uses Core Audio.
+## Feedback
 
-Brightness control applies to the built-in display. Outputs with no software volume, such as many HDMI monitors, show a dash instead of a level.
+Found a bug or have an idea? [Open an issue](https://github.com/KayXDev/Slidge/issues) and include your Mac model and macOS version.
