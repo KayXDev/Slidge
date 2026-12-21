@@ -19,18 +19,41 @@ final class UpdateChecker: ObservableObject {
     private static let endpoint = URL(string: "https://api.github.com/repos/KayXDev/Slidge/releases/latest")!
     private static let interval: TimeInterval = 24 * 60 * 60
 
+    /// The newest release, when it is newer than this copy. Still known after
+    /// its banner was closed, so the menu bar menu can offer it.
+    var available: Release? {
+        guard let latest else { return nil }
+        if Self.fakeVersion != nil { return latest }
+        guard let current = Self.currentVersion, Self.isNewer(latest.version, than: current) else { return nil }
+        return latest
+    }
+
     /// The release to announce, unless the person already closed its banner.
     var banner: Release? {
-        guard let latest, latest.version != dismissedVersion else { return nil }
-        return latest
+        guard let available, available.version != dismissedVersion else { return nil }
+        return available
+    }
+
+    /// The menu bar menu's line for the newest release, when there is one.
+    var menuTitle: String? {
+        available.map { String(format: L("Download Slidge %@…", "Descargar Slidge %@…"), $0.version) }
     }
 
     private init() {
         dismissedVersion = defaults.string(forKey: "dismissedUpdate")
         // Keep the last result, so the banner is there after a restart even when
-        // today's check has already happened.
-        if let version = defaults.string(forKey: "latestVersion"), let page = defaults.url(forKey: "latestPage") {
+        // today's check has already happened. A saved result that is not newer
+        // than this copy is stale (the person has updated since), so it is dropped.
+        if let version = defaults.string(forKey: "latestVersion"), let page = defaults.url(forKey: "latestPage"),
+           let current = Self.currentVersion, Self.isNewer(version, than: current) {
             latest = Release(version: version, page: page)
+        } else {
+            defaults.removeObject(forKey: "latestVersion")
+            defaults.removeObject(forKey: "latestPage")
+        }
+        // Checked again while the app stays open, which can be for weeks.
+        Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { _ in
+            Task { @MainActor in UpdateChecker.shared.checkIfDue() }
         }
     }
 
@@ -47,6 +70,8 @@ final class UpdateChecker: ObservableObject {
         return CommandLine.arguments[i + 1]
     }
 
+    private var checking = false
+
     /// Checks GitHub, but at most once every 24 hours.
     func checkIfDue() {
         if let fake = Self.fakeVersion {
@@ -59,7 +84,12 @@ final class UpdateChecker: ObservableObject {
            Date().timeIntervalSince(last) < Self.interval {
             return
         }
-        Task { await check(current: current) }
+        guard !checking else { return }
+        checking = true
+        Task {
+            await check(current: current)
+            checking = false
+        }
     }
 
     func dismiss() {
@@ -97,9 +127,12 @@ final class UpdateChecker: ObservableObject {
     }
 
     /// Compares dotted version numbers, so "1.10.0" is newer than "1.9.0".
+    /// A suffix such as "-beta" is ignored.
     static func isNewer(_ candidate: String, than current: String) -> Bool {
-        let a = candidate.split(separator: ".").map { Int($0) ?? 0 }
-        let b = current.split(separator: ".").map { Int($0) ?? 0 }
+        func parts(_ v: String) -> [Int] {
+            v.split(separator: ".").map { part in Int(part.prefix(while: { $0.isNumber })) ?? 0 }
+        }
+        let a = parts(candidate), b = parts(current)
         for i in 0..<max(a.count, b.count) {
             let x = i < a.count ? a[i] : 0
             let y = i < b.count ? b[i] : 0

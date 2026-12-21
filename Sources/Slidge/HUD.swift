@@ -181,6 +181,9 @@ final class HUDController {
     private var closeWork: DispatchWorkItem?
     private var hideWork: DispatchWorkItem?
     private var demoTask: Task<Void, Never>?
+    /// Set when a full-screen app hid this slide, so the window list is not read
+    /// again on every frame (over 100 a second) until the finger lifts.
+    private var hiddenThisSlide = false
 
     private func makePanel() -> NSPanel {
         let p = NSPanel(contentRect: CGRect(origin: .zero, size: Self.canvas),
@@ -234,10 +237,13 @@ final class HUDController {
         let stretch = tanh(overshoot * 4)
         if model.stretch != stretch { model.stretch = stretch }
         if model.value != value { model.value = value }
-        guard !model.open else { return }
+        guard !model.open, !hiddenThisSlide else { return }
 
         guard let screen else { return }
-        if Settings.shared.hideInFullScreen, Self.isCoveredByFullScreenWindow(screen) { return }
+        if Settings.shared.hideInFullScreen, Self.isCoveredByFullScreenWindow(screen) {
+            hiddenThisSlide = true
+            return
+        }
         let p = panel ?? makePanel()
         panel = p
         model.notch = NotchMetrics(screen: screen)
@@ -250,6 +256,7 @@ final class HUDController {
     }
 
     func dismiss(after delay: TimeInterval = 0.9) {
+        hiddenThisSlide = false
         model.stretch = 0
         closeWork?.cancel()
         let close = DispatchWorkItem { [weak self] in

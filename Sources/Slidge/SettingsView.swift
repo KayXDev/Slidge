@@ -24,10 +24,12 @@ struct SettingsView: View {
                 TrackpadPreview(settings: settings, live: live)
                 EdgePicker(settings: settings, title: L("Right edge", "Lado derecho"), selection: $settings.right)
             }
+            // Both cards take the height of the taller one.
             HStack(alignment: .top, spacing: 14) {
                 feelCard
                 lookCard
             }
+            .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 14) {
                 TintCard(title: L("Brightness color", "Color del brillo"), tint: $settings.brightnessTint) { onColor(.brightness) }
                 TintCard(title: L("Volume color", "Color del volumen"), tint: $settings.volumeTint) { onColor(.volume) }
@@ -71,6 +73,7 @@ struct SettingsView: View {
             }
             Spacer()
             Button(L("Download", "Descargar")) { NSWorkspace.shared.open(release.page) }
+                .buttonStyle(.borderedProminent)
             Button { updates.dismiss() } label: { Image(systemName: "xmark") }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
@@ -87,7 +90,7 @@ struct SettingsView: View {
     }
 
     private var feelCard: some View {
-        Card(title: L("Feel", "Tacto")) {
+        Card(title: L("Behavior", "Comportamiento")) {
             SliderRow(title: L("Speed", "Velocidad"), value: $settings.sensitivity, range: 0.4...2,
                       label: String(format: "%.1f×", settings.sensitivity))
             SliderRow(title: L("Edge width", "Ancho del lateral"), value: $settings.edgeWidth, range: 0.04...0.2,
@@ -97,6 +100,8 @@ struct SettingsView: View {
                     if on { TrackpadMonitor.shared.click(strong: true) }
                 }
             ToggleRow(title: L("Hold the cursor still", "Dejar quieto el cursor"), isOn: $settings.freezeCursor)
+            ToggleRow(title: L("Open at login", "Abrir al iniciar sesión"),
+                      isOn: Binding(get: { settings.launchAtLogin }, set: { settings.launchAtLogin = $0 }))
         }
     }
 
@@ -112,12 +117,10 @@ struct SettingsView: View {
             }
             .frame(height: 24)
             ToggleRow(title: L("Show percentage", "Mostrar porcentaje"), isOn: $settings.showPercent)
-            ToggleRow(title: L("Hide in full screen", "Ocultar en pantalla completa"), isOn: $settings.hideInFullScreen)
-            ToggleRow(title: L("Level in menu bar", "Nivel en la barra de menús"), isOn: $settings.showLevelInMenuBar)
             ToggleRow(title: L("Glow", "Resplandor"), isOn: $settings.glow)
+            ToggleRow(title: L("Hide in full screen", "Ocultar en pantalla completa"), isOn: $settings.hideInFullScreen)
             ToggleRow(title: L("Menu bar icon", "Icono en la barra de menús"), isOn: $settings.menuBarIcon)
-            ToggleRow(title: L("Open at login", "Abrir al iniciar sesión"),
-                      isOn: Binding(get: { settings.launchAtLogin }, set: { settings.launchAtLogin = $0 }))
+            ToggleRow(title: L("Level in menu bar", "Nivel en la barra de menús"), isOn: $settings.showLevelInMenuBar)
         }
     }
 }
@@ -133,7 +136,7 @@ private struct Card<Content: View>: View {
         }
         .font(.system(size: 13))
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 206, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }

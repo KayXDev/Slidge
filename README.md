@@ -21,7 +21,7 @@
 
 Slide one finger up or down the edge of the trackpad to adjust brightness or volume. The level flows out of the notch while you slide and disappears when you lift your finger.
 
-Slidge is a small native app that lives in the menu bar. It needs no permissions, has no account and never connects to the internet.
+Slidge is a small native app that lives in the menu bar. It needs no permissions and has no account. Its only connection is a daily check on GitHub for a newer version, which sends nothing but the request itself.
 
 ## Features
 
@@ -49,6 +49,11 @@ Slidge is a small native app that lives in the menu bar. It needs no permissions
 |---|---|
 | Slide along the **left** edge | Brightness |
 | Slide along the **right** edge | Volume |
+
+| Shortcut | Action |
+|---|---|
+| **Control + Option + S** | Pause or resume Slidge |
+| **Control + Option + M** | Mute or unmute the volume |
 
 Open the settings from the menu bar icon. If you have hidden the icon, open Slidge again from Applications.
 
