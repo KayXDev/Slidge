@@ -39,7 +39,7 @@ Slidge is a small native app that lives in the menu bar. It needs no permissions
 
 1. Download `Slidge.dmg` from the [latest release](https://github.com/KayXDev/Slidge/releases/latest).
 2. Open it and drag **Slidge** onto **Applications**.
-3. Open Slidge. macOS blocks it the first time because it is not notarized by Apple. Go to **System Settings → Privacy & Security** and click **Open Anyway**. You only need to do this once.
+3. Open Slidge. macOS blocks Slidge the first time because it is not notarized by Apple. Go to **System Settings → Privacy & Security**, **scroll almost all the way to the bottom** and click **Open Anyway**. You only need to do this once.
 
 **Requirements:** a Mac with Apple silicon and macOS 14 Sonoma or later. For Intel Macs, see [Building from source](#building-from-source).
 
