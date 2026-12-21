@@ -4,6 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION=$(cat VERSION)
+# A release tagged vX must contain an app that says X, or the update banner never goes away.
+TAG=$(git tag --points-at HEAD 'v*' 2>/dev/null | head -1 || true)
+if [ -n "$TAG" ] && [ "$TAG" != "v$VERSION" ]; then
+  echo "error: this commit is tagged $TAG but VERSION says $VERSION. Update VERSION first." >&2
+  exit 1
+fi
 APP=dist/Slidge.app
 BINARIES=()
 WORK=$(mktemp -d)

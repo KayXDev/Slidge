@@ -77,6 +77,8 @@ static bool ddcGet(SLAVService service, float *percent) {
     usleep(50000);
     uint8_t reply[11] = {0};
     if (avRead(service, 0x37, 0, reply, 11) != kIOReturnSuccess) return false;
+    // A valid answer is a "VCP feature reply" (0x02) without error, for brightness.
+    if (reply[2] != 0x02 || reply[3] != 0x00 || reply[4] != 0x10) return false;
     int max = (reply[6] << 8) | reply[7];
     int current = (reply[8] << 8) | reply[9];
     if (max <= 0) max = 100;

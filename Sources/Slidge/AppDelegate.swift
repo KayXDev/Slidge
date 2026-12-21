@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         UpdateChecker.shared.checkIfDue()
 
         hotKeys.register(.pause) { [weak self] in self?.settings.enabled.toggle() }
-        hotKeys.register(.mute) { VolumeControl().toggleMute() }
+        hotKeys.register(.mute) { [weak self] in self?.toggleMute() }
 
         if UpdateChecker.fakeVersion != nil {
             openSettings()
@@ -68,39 +68,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
+    /// Mutes or unmutes, and shows the result in the notch so the shortcut is not silent.
+    private func toggleMute() {
+        let volume = VolumeControl()
+        volume.toggleMute()
+        let level = volume.read()
+        hud.stopDemo()
+        hud.show(.volume, value: level ?? 0, overshoot: 0, available: level != nil)
+        hud.dismiss()
+    }
+
     /// Shows the level next to the menu bar icon, and clears it a moment after the last change.
     private func showInMenuBar(_ control: Control, value: Double?) {
-        guard settings.showLevelInMenuBar, let button = statusItem?.button else { return }
-        button.title = value.map { " \(Int(($0 * 100).rounded()))%" } ?? " —"
+        guard settings.showLevelInMenuBar, let item = statusItem, let button = item.button else { return }
+        // Without the icon there is no space to keep apart from it.
+        let gap = settings.menuBarIcon ? " " : ""
+        button.title = gap + (value.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
+        item.isVisible = true
         levelClear?.cancel()
         levelClear = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
-            guard !Task.isCancelled else { return }
-            self?.statusItem?.button?.title = ""
+            guard !Task.isCancelled, let self else { return }
+            self.statusItem?.button?.title = ""
+            self.statusItem?.isVisible = self.settings.menuBarIcon
         }
     }
 
     private func settingsChanged() {
         monitor.apply(settings)
-        if (settings.menuBarIcon || settings.showLevelInMenuBar), statusItem == nil {
-            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-            item.button?.image = Self.menuBarImage()
+        let wanted = settings.menuBarIcon || settings.showLevelInMenuBar
+        if wanted, statusItem == nil {
+            // Variable length: a square item has no room for the level next to the icon.
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
             item.button?.toolTip = "Slidge"
+            item.button?.imagePosition = .imageLeading
+            item.button?.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
             let menu = NSMenu()
             menu.delegate = self
             item.menu = menu
             statusItem = item
-        } else if !(settings.menuBarIcon || settings.showLevelInMenuBar), let item = statusItem {
+        } else if !wanted, let item = statusItem {
             NSStatusBar.system.removeStatusItem(item)
             statusItem = nil
         }
-        statusItem?.button?.appearsDisabled = !settings.enabled
+        guard let item = statusItem else { return }
+        // With only "Level in menu bar" on, the item appears while you slide and nothing is left behind.
+        item.button?.image = settings.menuBarIcon ? Self.menuBarImage() : nil
+        if !settings.showLevelInMenuBar { item.button?.title = "" }
+        item.isVisible = settings.menuBarIcon || !(item.button?.title.isEmpty ?? true)
+        item.button?.appearsDisabled = !settings.enabled
     }
 
     // MARK: Menus
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        if let title = UpdateChecker.shared.menuTitle {
+            menu.addItem(withTitle: title, action: #selector(openUpdate), keyEquivalent: "").target = self
+            menu.addItem(.separator())
+        }
         let toggle = menu.addItem(withTitle: L("Enabled", "Activado"), action: #selector(toggleEnabled), keyEquivalent: "")
         toggle.target = self
         toggle.state = settings.enabled ? .on : .off
@@ -119,6 +145,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func toggleEnabled() { settings.enabled.toggle() }
+
+    @objc private func openUpdate() {
+        if let release = UpdateChecker.shared.available { NSWorkspace.shared.open(release.page) }
+    }
 
     /// The logo reduced to one colour: a trackpad with two levels.
     static func menuBarImage() -> NSImage {
@@ -171,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let host = NSHostingView(rootView: SettingsView(settings: settings, live: live, deviceCount: devices,
                                                          onColor: onColor, onDemo: onDemo))
         host.safeAreaRegions = []
-        let w = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
+        let w = TopAnchoredWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
                          styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         w.title = "Slidge"
         w.titleVisibility = .hidden
@@ -188,5 +218,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         monitor.setStreaming(false)
         live.contacts = []
         NSApp.setActivationPolicy(.accessory)
+    }
+}
+
+/// Grows and shrinks downwards. AppKit keeps the bottom edge in place when the
+/// content changes size, so the update banner appearing or closing would move
+/// the whole window up or down; this keeps the title bar where it is.
+final class TopAnchoredWindow: NSWindow {
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        var rect = frameRect
+        if isVisible, rect.height != frame.height, rect.minY == frame.minY {
+            rect.origin.y = frame.maxY - rect.height
+        }
+        super.setFrame(rect, display: flag)
     }
 }
