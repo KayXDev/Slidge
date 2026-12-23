@@ -20,6 +20,7 @@ typedef SLAVService (*SLAVCreate)(CFAllocatorRef, io_service_t);
 typedef struct {
     SLAVService service;
     float percent;
+    int max;  // The monitor's own top value. Most use 100, but not all.
 } External;
 
 static SLAVWrite avWrite;
@@ -29,19 +30,20 @@ static int externalCount;
 static time_t lastDiscovery;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
-static void discover(void) {
+// Returns true when it has just found monitors, whose values are not known yet.
+static bool discover(void) {
     time_t now = time(NULL);
-    if (externalCount > 0 || now - lastDiscovery < 5) return;
+    if (externalCount > 0 || now - lastDiscovery < 5) return false;
     lastDiscovery = now;
 
     SLAVCreate create = (SLAVCreate)dlsym(RTLD_DEFAULT, "IOAVServiceCreateWithService");
     avWrite = (SLAVWrite)dlsym(RTLD_DEFAULT, "IOAVServiceWriteI2C");
     avRead = (SLAVRead)dlsym(RTLD_DEFAULT, "IOAVServiceReadI2C");
-    if (!create || !avWrite || !avRead) return;
+    if (!create || !avWrite || !avRead) return false;
 
     io_iterator_t iterator = 0;
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("DCPAVServiceProxy"), &iterator) != KERN_SUCCESS) {
-        return;
+        return false;
     }
     io_service_t entry;
     while ((entry = IOIteratorNext(iterator)) != 0) {
@@ -53,6 +55,7 @@ static void discover(void) {
             if (service) {
                 externals[externalCount].service = service;
                 externals[externalCount].percent = 50;
+                externals[externalCount].max = 100;
                 externalCount++;
             }
         }
@@ -60,17 +63,19 @@ static void discover(void) {
         IOObjectRelease(entry);
     }
     IOObjectRelease(iterator);
+    return externalCount > 0;
 }
 
 // DDC/CI packets are sent to address 0x37 with 0x51 as the source byte. The
 // checksum covers the destination byte 0x6E, the source byte and the payload.
-static bool ddcSet(SLAVService service, int percent) {
-    uint8_t d[6] = {0x84, 0x03, 0x10, 0x00, (uint8_t)percent, 0};
+static bool ddcSet(SLAVService service, float percent, int max) {
+    int value = (int)lroundf(percent * (float)max / 100.0f);
+    uint8_t d[6] = {0x84, 0x03, 0x10, (uint8_t)(value >> 8), (uint8_t)(value & 0xFF), 0};
     d[5] = 0x6E ^ 0x51 ^ d[0] ^ d[1] ^ d[2] ^ d[3] ^ d[4];
     return avWrite(service, 0x37, 0x51, d, 6) == kIOReturnSuccess;
 }
 
-static bool ddcGet(SLAVService service, float *percent) {
+static bool ddcGet(SLAVService service, float *percent, int *top) {
     uint8_t request[4] = {0x82, 0x01, 0x10, 0};
     request[3] = 0x6E ^ 0x51 ^ request[0] ^ request[1] ^ request[2];
     if (avWrite(service, 0x37, 0x51, request, 4) != kIOReturnSuccess) return false;
@@ -84,34 +89,52 @@ static bool ddcGet(SLAVService service, float *percent) {
     if (max <= 0) max = 100;
     if (current > max) return false;
     *percent = (float)current * 100.0f / (float)max;
+    *top = max;
     return true;
+}
+
+// Reads every monitor's current value. Call with the lock held.
+static bool readAll(float *value) {
+    bool any = false;
+    for (int i = 0; i < externalCount; i++) {
+        float percent;
+        int max;
+        if (ddcGet(externals[i].service, &percent, &max)) {
+            externals[i].percent = percent;
+            externals[i].max = max;
+            if (!any && value) *value = percent / 100.0f;
+            any = true;
+        }
+    }
+    return any;
 }
 
 bool SLExternalBrightnessRefresh(float *value) {
     pthread_mutex_lock(&lock);
     discover();
-    bool any = false;
-    for (int i = 0; i < externalCount; i++) {
-        float percent;
-        if (ddcGet(externals[i].service, &percent)) {
-            externals[i].percent = percent;
-            if (!any && value) *value = percent / 100.0f;
-            any = true;
-        }
-    }
+    bool any = readAll(value);
     pthread_mutex_unlock(&lock);
     return any;
 }
 
+void SLExternalBrightnessInvalidate(void) {
+    pthread_mutex_lock(&lock);
+    for (int i = 0; i < externalCount; i++) CFRelease(externals[i].service);
+    externalCount = 0;
+    lastDiscovery = 0;
+    pthread_mutex_unlock(&lock);
+}
+
 static bool adjust(float amount, bool relative) {
     pthread_mutex_lock(&lock);
-    discover();
+    // Monitors found in the middle of a slide start from their real value.
+    if (discover()) readAll(NULL);
     bool any = false;
     for (int i = 0; i < externalCount; i++) {
         float next = relative ? externals[i].percent + amount * 100.0f : amount * 100.0f;
         if (next < 0) next = 0;
         if (next > 100) next = 100;
-        if (ddcSet(externals[i].service, (int)lroundf(next))) {
+        if (ddcSet(externals[i].service, next, externals[i].max)) {
             externals[i].percent = next;
             any = true;
         }

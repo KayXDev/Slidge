@@ -3,13 +3,14 @@ import SwiftUI
 
 final class LiveContacts: ObservableObject {
     @Published var contacts: [Contact] = []
+    /// How many trackpads are connected right now.
+    @Published var deviceCount = 0
 }
 
 struct SettingsView: View {
     @ObservedObject var settings: Settings
     @ObservedObject var live: LiveContacts
     @ObservedObject private var updates = UpdateChecker.shared
-    var deviceCount: Int
     var onColor: (Control) -> Void
     var onDemo: () -> Void
 
@@ -84,7 +85,7 @@ struct SettingsView: View {
     }
 
     private var status: String {
-        if deviceCount == 0 { return L("No trackpad found", "No se encuentra ningún trackpad") }
+        if live.deviceCount == 0 { return L("No trackpad found", "No se encuentra ningún trackpad") }
         if !settings.enabled { return L("Paused", "En pausa") }
         return L("Slide one finger along an edge", "Desliza un dedo por un lateral")
     }

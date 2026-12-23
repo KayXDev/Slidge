@@ -21,30 +21,32 @@ struct BrightnessControl: LevelControl {
     /// The built-in display when there is one, otherwise the main display.
     private var display: CGDirectDisplayID { builtIn ?? CGMainDisplayID() }
 
-    /// Reads the built-in display, and refreshes the external monitors' values
-    /// so that the changes that follow start from where they really are.
+    /// Reads the built-in display (or an Apple display on a Mac without one),
+    /// and refreshes the external monitors' values so that the changes that
+    /// follow start from where they really are.
     func read() -> Double? {
         var external: Float = 0
         let externalOK = SLExternalBrightnessRefresh(&external)
-        if let id = builtIn {
-            var value: Float = 0
-            if SLBrightnessAvailable(id), SLBrightnessGet(id, &value) { return Double(value) }
-        }
+        var value: Float = 0
+        if SLBrightnessAvailable(display), SLBrightnessGet(display, &value) { return Double(value) }
         return externalOK ? Double(external) : nil
     }
 
-    /// The built-in display moves to the new value. External monitors move by the
-    /// same amount, so each one keeps its own relative brightness.
+    /// The display macOS can dim itself moves to the new value. External
+    /// monitors move by the same amount, so each one keeps its own relative
+    /// brightness. Without such a display, the monitors take the value as it is.
     func write(_ value: Double) {
-        guard let id = builtIn else {
-            if !SLBrightnessSet(display, Float(value)) { _ = SLExternalBrightnessSet(Float(value)) }
-            return
-        }
         var before: Float = 0
-        let known = SLBrightnessGet(id, &before)
-        _ = SLBrightnessSet(id, Float(value))
-        if known { _ = SLExternalBrightnessShift(Float(value) - before) }
+        if SLBrightnessAvailable(display), SLBrightnessGet(display, &before), SLBrightnessSet(display, Float(value)) {
+            _ = SLExternalBrightnessShift(Float(value) - before)
+        } else {
+            _ = SLExternalBrightnessSet(Float(value))
+        }
     }
+
+    /// Monitors were plugged in or out, or the Mac woke up: the DDC channels
+    /// that were open may be gone, so they are looked for again.
+    static func displaysChanged() { SLExternalBrightnessInvalidate() }
 }
 
 struct VolumeControl: LevelControl {

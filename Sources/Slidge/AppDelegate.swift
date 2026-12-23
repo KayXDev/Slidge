@@ -23,10 +23,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
         monitor.onUpdate = { [weak self] in self?.handle($0) }
         monitor.onContacts = { [weak self] in self?.live.contacts = $0 }
+        monitor.onDevices = { [weak self] in self?.live.deviceCount = $0 }
         settings.onChange = { [weak self] in self?.settingsChanged() }
         settingsChanged()
         monitor.start()
         UpdateChecker.shared.checkIfDue()
+
+        // External monitors are looked for again when they may have changed.
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                               object: nil, queue: .main) { _ in BrightnessControl.displaysChanged() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,
+                                                          object: nil, queue: .main) { _ in BrightnessControl.displaysChanged() }
 
         hotKeys.register(.pause) { [weak self] in self?.settings.enabled.toggle() }
         hotKeys.register(.mute) { [weak self] in self?.toggleMute() }
@@ -123,6 +130,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        if let version = UpdateChecker.currentVersion {
+            // No action, so it is shown dimmed: it only says which version this is.
+            menu.addItem(withTitle: "Slidge \(version)", action: nil, keyEquivalent: "")
+        }
         if let title = UpdateChecker.shared.menuTitle {
             menu.addItem(withTitle: title, action: #selector(openUpdate), keyEquivalent: "").target = self
             menu.addItem(.separator())
@@ -169,7 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc func openSettings() {
         if window == nil {
-            window = Self.makeWindow(settings: settings, live: live, devices: monitor.deviceCount,
+            window = Self.makeWindow(settings: settings, live: live,
                                      onColor: { [weak self] in self?.hud.preview($0) },
                                      onDemo: { [weak self] in self?.hud.demo() })
             window?.delegate = self
@@ -196,9 +207,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
     }
 
-    static func makeWindow(settings: Settings, live: LiveContacts, devices: Int,
+    static func makeWindow(settings: Settings, live: LiveContacts,
                            onColor: @escaping (Control) -> Void = { _ in }, onDemo: @escaping () -> Void = {}) -> NSWindow {
-        let host = NSHostingView(rootView: SettingsView(settings: settings, live: live, deviceCount: devices,
+        let host = NSHostingView(rootView: SettingsView(settings: settings, live: live,
                                                          onColor: onColor, onDemo: onDemo))
         host.safeAreaRegions = []
         let w = TopAnchoredWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),

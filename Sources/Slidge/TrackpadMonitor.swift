@@ -17,6 +17,8 @@ final class TrackpadMonitor: @unchecked Sendable {
 
     var onUpdate: ((SlideUpdate) -> Void)?
     var onContacts: (([Contact]) -> Void)?
+    /// Called on the main queue with the number of trackpads, whenever they are looked for again.
+    var onDevices: ((Int) -> Void)?
     private(set) var deviceCount = 0
 
     private let lock = NSLock()
@@ -30,6 +32,7 @@ final class TrackpadMonitor: @unchecked Sendable {
     private var streamsContacts = false
 
     private var level: Level?
+    private var sliding = false
     private var cursorAnchor: CGPoint?
     private var cursorFrozen = false
     private let writer = CoalescingWriter()
@@ -44,7 +47,7 @@ final class TrackpadMonitor: @unchecked Sendable {
         enabled = s.enabled
         freezeCursor = s.freezeCursor
         haptics = s.haptics
-        if !enabled { gestures.removeAll(); release() }
+        if !enabled { interrupt() }
         lock.unlock()
     }
 
@@ -60,12 +63,22 @@ final class TrackpadMonitor: @unchecked Sendable {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.scheduleRestart()
         }
-        watchForNewTrackpads()
+        watchTrackpads()
     }
 
     func stop() {
         SLMultitouchStop()
-        lock.lock(); gestures.removeAll(); release(); lock.unlock()
+        lock.lock(); interrupt(); lock.unlock()
+    }
+
+    /// Ends whatever is in progress when Slidge is paused or a trackpad goes
+    /// away. The finger will never be reported as lifted, so nothing else would
+    /// give the cursor back or close the HUD. Call with the lock held.
+    private func interrupt() {
+        let wasSliding = sliding
+        gestures.removeAll()
+        release()
+        if wasSliding { send(.ended) }
     }
 
     private func restart() {
@@ -76,6 +89,13 @@ final class TrackpadMonitor: @unchecked Sendable {
             TrackpadMonitor.shared.handle(device, buffer)
             return 0
         })
+        onDevices?(deviceCount)
+    }
+
+    /// A trackpad was connected or disconnected.
+    private func devicesChanged() {
+        lock.lock(); interrupt(); lock.unlock()
+        scheduleRestart()
     }
 
     private func scheduleRestart() {
@@ -85,20 +105,25 @@ final class TrackpadMonitor: @unchecked Sendable {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
     }
 
-    private func watchForNewTrackpads() {
+    /// Watches trackpads arriving and leaving. Leaving matters as much: a
+    /// Bluetooth trackpad that disconnects in the middle of a slide never
+    /// reports the finger lifting.
+    private func watchTrackpads() {
         guard let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
         notifyPort = port
         IONotificationPortSetDispatchQueue(port, .main)
-        var iterator: io_iterator_t = 0
         let callback: IOServiceMatchingCallback = { _, iterator in
             while case let service = IOIteratorNext(iterator), service != 0 { IOObjectRelease(service) }
-            TrackpadMonitor.shared.scheduleRestart()
+            TrackpadMonitor.shared.devicesChanged()
         }
-        let result = IOServiceAddMatchingNotification(port, kIOFirstMatchNotification,
-                                                      IOServiceMatching("AppleMultitouchDevice"), callback, nil, &iterator)
-        guard result == KERN_SUCCESS else { return }
-        // Draining the iterator arms the notification for later arrivals.
-        while case let service = IOIteratorNext(iterator), service != 0 { IOObjectRelease(service) }
+        for kind in [kIOFirstMatchNotification, kIOTerminatedNotification] {
+            var iterator: io_iterator_t = 0
+            let result = IOServiceAddMatchingNotification(port, kind, IOServiceMatching("AppleMultitouchDevice"),
+                                                          callback, nil, &iterator)
+            guard result == KERN_SUCCESS else { continue }
+            // Draining the iterator arms the notification for later changes.
+            while case let service = IOIteratorNext(iterator), service != 0 { IOObjectRelease(service) }
+        }
     }
 
     // MARK: Contacts
@@ -137,6 +162,7 @@ final class TrackpadMonitor: @unchecked Sendable {
 
         case let .began(edge):
             guard let control = controls[edge], let target = Self.target(control) else { return }
+            sliding = true
             freeze()
             guard let current = target.read() else {
                 level = nil
@@ -204,6 +230,7 @@ final class TrackpadMonitor: @unchecked Sendable {
 
     /// Always gives the cursor back, whatever ended the slide.
     private func release() {
+        sliding = false
         level = nil
         cursorAnchor = nil
         guard cursorFrozen else { return }
