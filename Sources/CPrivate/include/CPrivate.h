@@ -53,5 +53,7 @@ bool SLBrightnessSet(CGDirectDisplayID display, float value);
 bool SLExternalBrightnessRefresh(float *value);
 bool SLExternalBrightnessSet(float value);
 bool SLExternalBrightnessShift(float delta);
+/// Forgets the monitors found so far. They are looked for again on the next call.
+void SLExternalBrightnessInvalidate(void);
 
 #endif

@@ -32,6 +32,7 @@ Slidge is a small native app that lives in the menu bar. It needs no permissions
 | **Haptic feedback** | A light tick every 10 % and a stronger one at both ends. |
 | **No accidental changes** | Two-finger scrolling, clicking, dragging and typing are ignored, and the cursor stays still while you slide. |
 | **Configurable edges** | Choose what each edge does, how wide it is and how fast it responds, with a live view of your fingers. |
+| **External monitors** | Brightness also moves monitors that support DDC/CI, and Apple displays on Macs without a built-in screen. |
 | **Your colors** | Pick a preset or any color you like, separately for brightness and volume. |
 | **Two languages** | English and Spanish, following your system language. |
 
@@ -74,7 +75,7 @@ The current output has no software volume, as with many HDMI monitors, so it can
 <details>
 <summary><b>Does it work with external displays?</b></summary>
 <br>
-Brightness applies to the built-in display. Volume applies to whichever output is selected.
+Yes. Brightness moves the built-in display and, by the same amount, every external monitor that answers DDC/CI (most monitors connected over USB-C, DisplayPort or HDMI to a Mac with Apple silicon). On a Mac without a built-in display, Apple displays are supported too. Volume applies to whichever output is selected.
 </details>
 
 <details>

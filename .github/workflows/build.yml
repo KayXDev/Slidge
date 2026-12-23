@@ -2,6 +2,7 @@ name: Build
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: write
@@ -30,6 +31,8 @@ jobs:
             dist/Slidge.dmg
             dist/snapshots
       - name: Publish release
+        # Only what is on main becomes a release; other branches are just built and tested.
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

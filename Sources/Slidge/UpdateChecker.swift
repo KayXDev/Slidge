@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SlidgeCore
 
 /// Looks at the newest GitHub release once a day and tells the settings window
 /// when a newer version exists. Nothing is sent except the request itself.
@@ -17,7 +18,14 @@ final class UpdateChecker: ObservableObject {
 
     private let defaults = UserDefaults.standard
     private static let endpoint = URL(string: "https://api.github.com/repos/KayXDev/Slidge/releases/latest")!
+    private static let releasesPage = URL(string: "https://github.com/KayXDev/Slidge/releases/latest")!
     private static let interval: TimeInterval = 24 * 60 * 60
+
+    /// The download button opens whatever address the answer carried, so only
+    /// a page on GitHub itself is accepted.
+    private static func trusted(_ page: URL) -> URL {
+        page.scheme == "https" && page.host == "github.com" ? page : releasesPage
+    }
 
     /// The newest release, when it is newer than this copy. Still known after
     /// its banner was closed, so the menu bar menu can offer it.
@@ -46,7 +54,7 @@ final class UpdateChecker: ObservableObject {
         // than this copy is stale (the person has updated since), so it is dropped.
         if let version = defaults.string(forKey: "latestVersion"), let page = defaults.url(forKey: "latestPage"),
            let current = Self.currentVersion, Self.isNewer(version, than: current) {
-            latest = Release(version: version, page: page)
+            latest = Release(version: version, page: Self.trusted(page))
         } else {
             defaults.removeObject(forKey: "latestVersion")
             defaults.removeObject(forKey: "latestPage")
@@ -76,7 +84,7 @@ final class UpdateChecker: ObservableObject {
     func checkIfDue() {
         if let fake = Self.fakeVersion {
             dismissedVersion = nil
-            latest = Release(version: fake, page: URL(string: "https://github.com/KayXDev/Slidge/releases/latest")!)
+            latest = Release(version: fake, page: Self.releasesPage)
             return
         }
         guard let current = Self.currentVersion, current != "0" else { return }
@@ -116,9 +124,10 @@ final class UpdateChecker: ObservableObject {
         defaults.set(Date(), forKey: "lastUpdateCheck")
         let version = payload.tagName.hasPrefix("v") ? String(payload.tagName.dropFirst()) : payload.tagName
         if Self.isNewer(version, than: current) {
-            latest = Release(version: version, page: payload.htmlURL)
+            let page = Self.trusted(payload.htmlURL)
+            latest = Release(version: version, page: page)
             defaults.set(version, forKey: "latestVersion")
-            defaults.set(payload.htmlURL, forKey: "latestPage")
+            defaults.set(page, forKey: "latestPage")
         } else {
             latest = nil
             defaults.removeObject(forKey: "latestVersion")
@@ -126,19 +135,8 @@ final class UpdateChecker: ObservableObject {
         }
     }
 
-    /// Compares dotted version numbers, so "1.10.0" is newer than "1.9.0".
-    /// A suffix such as "-beta" is ignored.
     static func isNewer(_ candidate: String, than current: String) -> Bool {
-        func parts(_ v: String) -> [Int] {
-            v.split(separator: ".").map { part in Int(part.prefix(while: { $0.isNumber })) ?? 0 }
-        }
-        let a = parts(candidate), b = parts(current)
-        for i in 0..<max(a.count, b.count) {
-            let x = i < a.count ? a[i] : 0
-            let y = i < b.count ? b[i] : 0
-            if x != y { return x > y }
-        }
-        return false
+        AppVersion.isNewer(candidate, than: current)
     }
 
     private struct Payload: Decodable {
