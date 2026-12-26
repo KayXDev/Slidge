@@ -101,6 +101,10 @@ struct SettingsView: View {
                     if on { TrackpadMonitor.shared.click(strong: true) }
                 }
             ToggleRow(title: L("Hold the cursor still", "Dejar quieto el cursor"), isOn: $settings.freezeCursor)
+            ToggleRow(title: L("Buttons at the top", "Botones en la parte de arriba"), isOn: $settings.buttonsEnabled)
+                .onChange(of: settings.buttonsEnabled) { _, on in
+                    if on, settings.buttonsPressKeys, !KeyPermission.shared.granted { KeyPermission.shared.request() }
+                }
             ToggleRow(title: L("Open at login", "Abrir al iniciar sesión"),
                       isOn: Binding(get: { settings.launchAtLogin }, set: { settings.launchAtLogin = $0 }))
         }
@@ -252,6 +256,7 @@ private struct EdgePicker: View {
 private struct TrackpadPreview: View {
     @ObservedObject var settings: Settings
     @ObservedObject var live: LiveContacts
+    @ObservedObject private var permission = KeyPermission.shared
 
     var body: some View {
         GeometryReader { g in
@@ -259,16 +264,21 @@ private struct TrackpadPreview: View {
                 RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.white.opacity(0.06))
                 strip(settings.left, g.size)
                 strip(settings.right, g.size).offset(x: g.size.width * (1 - settings.edgeWidth))
+                if settings.buttonsEnabled { buttonStrip(g.size) }
                 ForEach(live.contacts, id: \.id) { c in
                     Circle().fill(.white.opacity(0.9))
                         .frame(width: 22, height: 22)
                         .shadow(color: .white.opacity(0.5), radius: 10)
                         .position(x: c.x * g.size.width, y: (1 - c.y) * g.size.height)
                         .transition(.opacity)
+                        .allowsHitTesting(false)
                 }
-                if live.contacts.isEmpty {
-                    Text(L("Touch your trackpad", "Toca el trackpad"))
-                        .font(.system(size: 13)).foregroundStyle(.tertiary)
+                if lacksPermission {
+                    // Stays while you touch: clicking its button is a touch as well.
+                    permissionNotice.frame(width: g.size.width, height: g.size.height)
+                } else if live.contacts.isEmpty {
+                    Text(hint)
+                        .font(.system(size: 13)).foregroundStyle(.tertiary).multilineTextAlignment(.center)
                         .frame(width: g.size.width, height: g.size.height)
                 }
             }
@@ -279,6 +289,34 @@ private struct TrackpadPreview: View {
         .opacity(settings.enabled ? 1 : 0.45)
         .animation(.snappy, value: settings.edgeWidth)
         .animation(.easeOut(duration: 0.15), value: live.contacts.isEmpty)
+    }
+
+    /// The buttons do nothing useful until macOS lets Slidge press keys.
+    private var lacksPermission: Bool {
+        settings.buttonsEnabled && settings.buttonsPressKeys && !permission.granted
+    }
+
+    private var hint: String {
+        guard settings.buttonsEnabled else { return L("Touch your trackpad", "Toca el trackpad") }
+        return L("Rest a finger at the top, slide to choose and lift.\nClick a button to change it.",
+                 "Deja un dedo quieto arriba, desliza para elegir y suelta.\nHaz clic en un botón para cambiarlo.")
+    }
+
+    private var permissionNotice: some View {
+        VStack(spacing: 10) {
+            Label(L("The buttons need the Accessibility permission\nto press keys for you.",
+                    "Los botones necesitan el permiso de Accesibilidad\npara pulsar teclas por ti."), systemImage: "lock.fill")
+                .font(.system(size: 12))
+            Button(L("Allow…", "Permitir…")) { permission.request() }.buttonStyle(.borderedProminent)
+        }
+    }
+
+    private func buttonStrip(_ size: CGSize) -> some View {
+        let config = settings.gestureConfig
+        let finger = live.contacts.count == 1 ? live.contacts.first : nil
+        return ButtonStrip(settings: settings, touched: finger.flatMap { config.button(atX: $0.x, y: $0.y) })
+            .frame(width: size.width * (1 - 2 * settings.edgeWidth), height: size.height * config.buttonDepth)
+            .offset(x: size.width * settings.edgeWidth)
     }
 
     private func strip(_ control: Control, _ size: CGSize) -> some View {

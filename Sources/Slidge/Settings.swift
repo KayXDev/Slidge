@@ -60,6 +60,13 @@ final class Settings: ObservableObject {
     @Published var hideInFullScreen: Bool { didSet { save("hideInFullScreen", hideInFullScreen) } }
     @Published var showLevelInMenuBar: Bool { didSet { save("showLevelInMenuBar", showLevelInMenuBar) } }
 
+    @Published var buttonsEnabled: Bool { didSet { save("buttonsEnabled", buttonsEnabled) } }
+    /// What each button along the top does, from left to right. Always `buttonSlots` long.
+    @Published private(set) var buttons: [PadAction] { didSet { save("buttons", buttons.map(\.rawValue)) } }
+
+    static let buttonSlots = 5
+    private static let defaultButtons: [PadAction] = [.copy, .paste, .undo, .screenshot, .playPause]
+
     /// Called after any change that the gesture thread needs to know about.
     var onChange: (() -> Void)?
 
@@ -69,6 +76,8 @@ final class Settings: ObservableObject {
             "edgeWidth": 0.09, "sensitivity": 1.0, "haptics": true, "freezeCursor": true,
             "style": "flow", "showPercent": true, "glow": true, "menuBarIcon": true,
             "hideInFullScreen": true, "showLevelInMenuBar": false,
+            // Off until asked for: pressing keys needs a permission, and the slides need none.
+            "buttonsEnabled": false,
         ])
         enabled = store.bool(forKey: "enabled")
         left = Control(rawValue: store.string(forKey: "left") ?? "") ?? .brightness
@@ -85,11 +94,25 @@ final class Settings: ObservableObject {
         menuBarIcon = store.bool(forKey: "menuBarIcon")
         hideInFullScreen = store.bool(forKey: "hideInFullScreen")
         showLevelInMenuBar = store.bool(forKey: "showLevelInMenuBar")
+        buttonsEnabled = store.bool(forKey: "buttonsEnabled")
+        let saved = (store.stringArray(forKey: "buttons") ?? []).map { PadAction(rawValue: $0) ?? PadAction.none }
+        buttons = saved.count == Self.buttonSlots ? saved : Self.defaultButtons
     }
 
     private func save(_ key: String, _ value: Any) {
         store.set(value, forKey: key)
         onChange?()
+    }
+
+    /// Whether any button needs the permission to press keys.
+    var buttonsPressKeys: Bool { buttons.contains(where: \.needsPermission) }
+
+    /// Choosing an action that another button already has swaps the two.
+    func setButton(_ index: Int, to action: PadAction) {
+        var next = buttons
+        if action != .none, let other = next.firstIndex(of: action) { next[other] = next[index] }
+        next[index] = action
+        buttons = next
     }
 
     func colors(for control: Control) -> [Color] {
@@ -106,6 +129,7 @@ final class Settings: ObservableObject {
         c.sensitivity = sensitivity
         c.leftEnabled = left != .none
         c.rightEnabled = right != .none
+        c.buttonCount = buttonsEnabled ? buttons.count : 0
         return c
     }
 

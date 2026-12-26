@@ -15,15 +15,11 @@ struct Tint: Equatable, Identifiable {
 
     static let orange = Tint("orange", 0xFF8A3D, 0xFFE27A)
     static let blue = Tint("blue", 0x5B6CFF, 0x7FE0FF)
-    static let presets = [
-        orange,
-        Tint("red", 0xFF3B4E, 0xFF9F8A),
-        Tint("pink", 0xFF4D9A, 0xFFB0D6),
-        Tint("purple", 0x8A4DFF, 0xD3A8FF),
-        blue,
-        Tint("green", 0x1FBF75, 0xA4F5B4),
-        Tint("white", 0xB9BECB, 0xFFFFFF),
-    ]
+    static let red = Tint("red", 0xFF3B4E, 0xFF9F8A)
+    static let purple = Tint("purple", 0x8A4DFF, 0xD3A8FF)
+    static let green = Tint("green", 0x1FBF75, 0xA4F5B4)
+    static let white = Tint("white", 0xB9BECB, 0xFFFFFF)
+    static let presets = [orange, red, Tint("pink", 0xFF4D9A, 0xFFB0D6), purple, blue, green, white]
 
     var isCustom: Bool { id.hasPrefix("#") }
 
