@@ -5,6 +5,8 @@ final class LiveContacts: ObservableObject {
     @Published var contacts: [Contact] = []
     /// How many trackpads are connected right now.
     @Published var deviceCount = 0
+    /// The button whose action is being chosen in the settings.
+    @Published var editingButton: Int?
 }
 
 struct SettingsView: View {
@@ -314,7 +316,7 @@ private struct TrackpadPreview: View {
     private func buttonStrip(_ size: CGSize) -> some View {
         let config = settings.gestureConfig
         let finger = live.contacts.count == 1 ? live.contacts.first : nil
-        return ButtonStrip(settings: settings, touched: finger.flatMap { config.button(atX: $0.x, y: $0.y) })
+        return ButtonStrip(settings: settings, live: live, touched: finger.flatMap { config.button(atX: $0.x, y: $0.y) })
             .frame(width: size.width * (1 - 2 * settings.edgeWidth), height: size.height * config.buttonDepth)
             .offset(x: size.width * settings.edgeWidth)
     }

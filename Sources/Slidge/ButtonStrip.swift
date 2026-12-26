@@ -4,9 +4,11 @@ import SwiftUI
 /// The one under a finger lights up, and clicking one changes what it does.
 struct ButtonStrip: View {
     @ObservedObject var settings: Settings
+    // Not @State: since the macOS 27 SDK it is a macro that ships only with
+    // Xcode, and Slidge also builds with just the command line tools.
+    @ObservedObject var live: LiveContacts
     /// The button under the finger, if any.
     var touched: Int?
-    @State private var editing: Int?
 
     var body: some View {
         HStack(spacing: 4) {
@@ -19,10 +21,10 @@ struct ButtonStrip: View {
 
     private func key(_ index: Int) -> some View {
         let action = settings.buttons[index]
-        let on = touched == index || editing == index
+        let on = touched == index || live.editingButton == index
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let gradient = LinearGradient(colors: action.tint.colors, startPoint: .bottom, endPoint: .top)
-        return Button { editing = index } label: {
+        return Button { live.editingButton = index } label: {
             Image(systemName: action == .none ? "plus" : action.symbol)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(on ? AnyShapeStyle(Color.black.opacity(0.8)) : AnyShapeStyle(gradient))
@@ -33,11 +35,12 @@ struct ButtonStrip: View {
         .buttonStyle(.plain)
         .help(action.title)
         .accessibilityLabel(action.title)
-        .popover(isPresented: Binding(get: { editing == index }, set: { if !$0, editing == index { editing = nil } }),
+        .popover(isPresented: Binding(get: { live.editingButton == index },
+                                      set: { if !$0, live.editingButton == index { live.editingButton = nil } }),
                  arrowEdge: .bottom) {
             ActionPicker(selected: action) { chosen in
                 settings.setButton(index, to: chosen)
-                editing = nil
+                live.editingButton = nil
             }
         }
     }

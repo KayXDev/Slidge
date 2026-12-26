@@ -238,6 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         monitor.setStreaming(false)
         KeyPermission.shared.watch(false)
         live.contacts = []
+        live.editingButton = nil
         NSApp.setActivationPolicy(.accessory)
     }
 }
