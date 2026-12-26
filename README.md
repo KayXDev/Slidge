@@ -4,7 +4,7 @@
 
 # Slidge
 
-**Brightness and volume at the edges of your Mac trackpad.**
+**Brightness, volume and quick actions on your Mac trackpad.**
 
 [![Release](https://img.shields.io/github/v/release/KayXDev/Slidge?label=release&color=5B6CFF)](https://github.com/KayXDev/Slidge/releases/latest)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-1C1D24)
@@ -13,13 +13,15 @@
 
 [Download](https://github.com/KayXDev/Slidge/releases/latest) · [Features](#features) · [Installation](#installation) · [FAQ](#faq)
 
-<img src="Assets/overview.png" width="820" alt="Illustration: sliding up the left edge of the trackpad raises the brightness, sliding up the right edge raises the volume, and the level appears from the notch">
+<img src="Assets/overview.png" width="820" alt="Illustration: sliding up the left edge of the trackpad raises the brightness, resting a finger at the top shows five buttons in the notch, and sliding up the right edge raises the volume">
 
 </div>
 
 ## Overview
 
 Slide one finger up or down the edge of the trackpad to adjust brightness or volume. The level flows out of the notch while you slide and disappears when you lift your finger.
+
+Rest a finger at the top instead and five buttons appear, to copy, paste, undo and more without reaching for the keyboard.
 
 Slidge is a small native app that lives in the menu bar. Brightness and volume need no permissions, and there is no account. Its only connection is a daily check on GitHub for a newer version, which sends nothing but the request itself.
 
@@ -53,14 +55,29 @@ Slidge is a small native app that lives in the menu bar. Brightness and volume n
 | Slide along the **right** edge | Volume |
 | Rest a finger at the **top**, slide to choose and lift | Copy, paste, undo, screenshot, play or pause |
 
-The buttons at the top are off until you turn on **Buttons at the top** in the settings. To leave without choosing, move your finger down. Click a button in the picture of the trackpad to change what it does.
-
 | Shortcut | Action |
 |---|---|
 | **Control + Option + S** | Pause or resume Slidge |
 | **Control + Option + M** | Mute or unmute the volume |
 
 Open the settings from the menu bar icon. If you have hidden the icon, open Slidge again from Applications.
+
+### Trackpad buttons
+
+<div align="center">
+<img src="Assets/buttons.png" width="820" alt="Illustration in three steps: rest a finger at the top of the trackpad and the buttons drop from the notch, slide sideways to choose one, and lift to run it">
+</div>
+
+1. Open the settings and turn on **Buttons at the top**. macOS asks for the Accessibility permission the first time.
+2. Rest one finger at the top of the trackpad until the buttons appear, slide to the one you want and lift. To leave without choosing, move your finger down.
+3. To change what a button does, click it in the picture of the trackpad in the settings.
+
+| | Actions you can choose |
+|---|---|
+| **Editing** | Copy, paste, cut, select all, undo, redo |
+| **Tabs** | New tab, close tab |
+| **System** | Screenshot, Mission Control, lock screen, mute |
+| **Media** | Previous, play or pause, next |
 
 ## FAQ
 
