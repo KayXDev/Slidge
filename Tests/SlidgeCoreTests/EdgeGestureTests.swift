@@ -64,6 +64,85 @@ final class EdgeGestureTests: XCTestCase {
         XCTAssertNil(h.update([c(0.03, 0.2)], config: off))
     }
 
+    // MARK: Buttons
+
+    /// Four buttons between the edges: they start at 0.09, 0.295, 0.5 and 0.705.
+    private var withButtons: GestureConfig {
+        var c = config
+        c.buttonCount = 4
+        return c
+    }
+
+    func testRestSlideAndLiftChoosesAButton() {
+        var g = EdgeGesture()
+        XCTAssertEqual(g.update([c(0.2, 0.95)], config: withButtons), .pressed)
+        XCTAssertNil(g.update([c(0.21, 0.95)], config: withButtons))
+        XCTAssertEqual(g.hold(config: withButtons), .choosing(0))
+        XCTAssertEqual(g.update([c(0.4, 0.95)], config: withButtons), .choosing(1))
+        XCTAssertNil(g.update([c(0.42, 0.95)], config: withButtons))
+        XCTAssertEqual(g.update([], config: withButtons), .chose(1))
+        XCTAssertNil(g.update([], config: withButtons))
+    }
+
+    func testTapAndPointingOnTheButtonsAreIgnored() {
+        var tap = EdgeGesture()
+        XCTAssertEqual(tap.update([c(0.5, 0.95)], config: withButtons), .pressed)
+        XCTAssertEqual(tap.update([], config: withButtons), .cancelled)
+        XCTAssertNil(tap.hold(config: withButtons))
+
+        var pointing = EdgeGesture()
+        _ = pointing.update([c(0.5, 0.95)], config: withButtons)
+        XCTAssertEqual(pointing.update([c(0.5, 0.9)], config: withButtons), .cancelled)
+        XCTAssertNil(pointing.hold(config: withButtons))
+        XCTAssertNil(pointing.update([], config: withButtons))
+    }
+
+    func testMovingDownOrASecondFingerLeavesTheButtons() {
+        var down = EdgeGesture()
+        _ = down.update([c(0.5, 0.95)], config: withButtons)
+        _ = down.hold(config: withButtons)
+        XCTAssertNil(down.update([c(0.5, 0.75)], config: withButtons))
+        XCTAssertEqual(down.update([c(0.5, 0.6)], config: withButtons), .dismissed)
+        XCTAssertNil(down.update([], config: withButtons))
+
+        var second = EdgeGesture()
+        _ = second.update([c(0.5, 0.95)], config: withButtons)
+        _ = second.hold(config: withButtons)
+        XCTAssertEqual(second.update([c(0.5, 0.95), c(0.6, 0.5, id: 2)], config: withButtons), .dismissed)
+        XCTAssertNil(second.update([], config: withButtons))
+    }
+
+    func testClickingLeavesTheButtons() {
+        var before = EdgeGesture()
+        _ = before.update([c(0.5, 0.95)], config: withButtons)
+        XCTAssertEqual(before.hold(config: withButtons, blocked: { true }), .cancelled)
+
+        var during = EdgeGesture()
+        _ = during.update([c(0.5, 0.95)], config: withButtons)
+        _ = during.hold(config: withButtons)
+        XCTAssertEqual(during.update([c(0.5, 0.95)], config: withButtons, blocked: { true }), .dismissed)
+        XCTAssertNil(during.update([], config: withButtons))
+    }
+
+    func testChoiceDoesNotFlickerAtABoundary() {
+        var g = EdgeGesture()
+        _ = g.update([c(0.28, 0.95)], config: withButtons)
+        XCTAssertEqual(g.hold(config: withButtons), .choosing(0))
+        XCTAssertNil(g.update([c(0.3, 0.95)], config: withButtons))
+        XCTAssertEqual(g.update([c(0.33, 0.95)], config: withButtons), .choosing(1))
+        XCTAssertNil(g.update([c(0.29, 0.95)], config: withButtons))
+        XCTAssertEqual(g.update([c(1, 0.95)], config: withButtons), .choosing(3))
+        XCTAssertEqual(g.update([c(0, 0.95)], config: withButtons), .choosing(0))
+    }
+
+    func testCornersStillSlideAndNoButtonsMeansNoStrip() {
+        var corner = EdgeGesture()
+        XCTAssertEqual(corner.update([c(0.03, 0.95)], config: withButtons), .armed(.left))
+        var off = EdgeGesture()
+        XCTAssertNil(off.update([c(0.5, 0.95)], config: config))
+        XCTAssertNil(off.hold(config: config))
+    }
+
     func testLevelClampsStretchesAndTicks() {
         var level = Level(0.95)
         XCTAssertFalse(level.move(by: 0.02))

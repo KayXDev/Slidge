@@ -8,6 +8,11 @@ enum SlideUpdate {
     case level(Control, Level)
     case unavailable(Control)
     case ended
+    /// The buttons are showing, with this one under the finger.
+    case buttons([PadAction], selected: Int)
+    case run(PadAction)
+    /// The finger left the buttons without choosing.
+    case dismissed
 }
 
 /// Receives raw contacts on the framework's own thread, runs the gesture
@@ -25,13 +30,22 @@ final class TrackpadMonitor: @unchecked Sendable {
     private var gestures: [UnsafeMutableRawPointer: EdgeGesture] = [:]
     private var config = GestureConfig()
     private var controls: [PadEdge: Control] = [:]
+    private var buttons: [PadAction] = []
     private var enabled = true
     private var freezeCursor = true
     private var haptics = true
     private let hapticQueue = DispatchQueue(label: "slidge.haptics", qos: .userInteractive)
     private var streamsContacts = false
 
+    /// How long a finger rests on the buttons before they show.
+    private static let holdTime = 0.28
+    /// Tells the newest press from the ones whose timer is still running.
+    private var pressCount = 0
+    /// When Slidge itself last pressed keys, in system uptime.
+    private var ownKeysTime = -TimeInterval.infinity
+
     private var level: Level?
+    /// A slide is in progress or the buttons are showing.
     private var sliding = false
     private var cursorAnchor: CGPoint?
     private var cursorFrozen = false
@@ -44,6 +58,7 @@ final class TrackpadMonitor: @unchecked Sendable {
         lock.lock()
         config = s.gestureConfig
         controls = [.left: s.left, .right: s.right]
+        buttons = s.buttons
         enabled = s.enabled
         freezeCursor = s.freezeCursor
         haptics = s.haptics
@@ -143,16 +158,40 @@ final class TrackpadMonitor: @unchecked Sendable {
         guard enabled else { return }
 
         var gesture = gestures[device] ?? EdgeGesture()
-        let event = gesture.update(contacts, config: config, blocked: Self.isBusy)
+        let event = gesture.update(contacts, config: config, blocked: isBusy)
         gestures[device] = gesture
         if let event { process(event, on: device) }
     }
 
     /// True while the button is down or just after a key press, when a touch on
-    /// the edge is a drag or a resting palm.
-    private static func isBusy() -> Bool {
-        CGEventSource.buttonState(.combinedSessionState, button: .left)
-            || CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 0.35
+    /// the edge is a drag or a resting palm. Call with the lock held.
+    private func isBusy() -> Bool {
+        if CGEventSource.buttonState(.combinedSessionState, button: .left) { return true }
+        let sinceKey = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+        // The shortcut a button has just sent is not typing: without this, a
+        // Paste right after a Copy would be ignored.
+        let sinceOwnKeys = ProcessInfo.processInfo.systemUptime - ownKeysTime
+        return sinceKey < 0.35 && sinceKey < sinceOwnKeys - 0.05
+    }
+
+    /// Call right before pressing keys on behalf of the user.
+    func willPressKeys() {
+        lock.lock(); ownKeysTime = ProcessInfo.processInfo.systemUptime; lock.unlock()
+    }
+
+    /// Shows the buttons if the finger is still resting there when the time is
+    /// up. A timer, because a finger that does not move may send no more frames.
+    private func startHold(on device: UnsafeMutableRawPointer) {
+        pressCount += 1
+        let press = pressCount
+        DispatchQueue.global(qos: .userInteractive).asyncAfter(deadline: .now() + Self.holdTime) { [self] in
+            lock.lock()
+            defer { lock.unlock() }
+            guard press == pressCount, var gesture = gestures[device] else { return }
+            let event = gesture.hold(config: config, blocked: isBusy)
+            gestures[device] = gesture
+            if let event { process(event, on: device) }
+        }
     }
 
     private func process(_ event: GestureEvent, on device: UnsafeMutableRawPointer) {
@@ -188,6 +227,29 @@ final class TrackpadMonitor: @unchecked Sendable {
 
         case .cancelled:
             cursorAnchor = nil
+
+        case .pressed:
+            cursorAnchor = CGEvent(source: nil)?.location
+            startHold(on: device)
+
+        case let .choosing(index):
+            if haptics { click(device, strong: !sliding) }
+            if !sliding {
+                sliding = true
+                freeze()
+            }
+            holdCursor()
+            send(.buttons(buttons, selected: index))
+
+        case let .chose(index):
+            release()
+            guard buttons.indices.contains(index), buttons[index] != .none else { return send(.dismissed) }
+            if haptics { click(device, strong: true) }
+            send(.run(buttons[index]))
+
+        case .dismissed:
+            release()
+            send(.dismissed)
         }
     }
 

@@ -72,6 +72,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             showInMenuBar(control, value: nil)
         case .ended:
             hud.dismiss()
+        case let .buttons(actions, selected):
+            hud.showButtons(actions, selected: selected)
+        case .run(.mute):
+            toggleMute()
+        case let .run(action):
+            hud.finish(action.run())
+        case .dismissed:
+            hud.dismiss(after: 0)
         }
     }
 
@@ -192,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         UpdateChecker.shared.checkIfDue()
         monitor.setStreaming(true)
+        KeyPermission.shared.watch(true)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
@@ -227,7 +236,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func windowWillClose(_ notification: Notification) {
         monitor.setStreaming(false)
+        KeyPermission.shared.watch(false)
         live.contacts = []
+        live.editingButton = nil
         NSApp.setActivationPolicy(.accessory)
     }
 }

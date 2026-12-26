@@ -21,13 +21,14 @@
 
 Slide one finger up or down the edge of the trackpad to adjust brightness or volume. The level flows out of the notch while you slide and disappears when you lift your finger.
 
-Slidge is a small native app that lives in the menu bar. It needs no permissions and has no account. Its only connection is a daily check on GitHub for a newer version, which sends nothing but the request itself.
+Slidge is a small native app that lives in the menu bar. Brightness and volume need no permissions, and there is no account. Its only connection is a daily check on GitHub for a newer version, which sends nothing but the request itself.
 
 ## Features
 
 | | |
 |---|---|
 | **Continuous control** | The level follows your finger instead of jumping through 16 steps. |
+| **Trackpad buttons** | Optional. Five buttons along the top for copy, paste, undo, screenshots, music and more. You choose what each one does. |
 | **Notch animation** | Two styles, Drop and Wings, with optional glow and percentage. Macs without a notch are supported too. |
 | **Haptic feedback** | A light tick every 10 % and a stronger one at both ends. |
 | **No accidental changes** | Two-finger scrolling, clicking, dragging and typing are ignored, and the cursor stays still while you slide. |
@@ -50,6 +51,9 @@ Slidge is a small native app that lives in the menu bar. It needs no permissions
 |---|---|
 | Slide along the **left** edge | Brightness |
 | Slide along the **right** edge | Volume |
+| Rest a finger at the **top**, slide to choose and lift | Copy, paste, undo, screenshot, play or pause |
+
+The buttons at the top are off until you turn on **Buttons at the top** in the settings. To leave without choosing, move your finger down. Click a button in the picture of the trackpad to change what it does.
 
 | Shortcut | Action |
 |---|---|
@@ -59,6 +63,18 @@ Slidge is a small native app that lives in the menu bar. It needs no permissions
 Open the settings from the menu bar icon. If you have hidden the icon, open Slidge again from Applications.
 
 ## FAQ
+
+<details>
+<summary><b>Why do the buttons need the Accessibility permission?</b></summary>
+<br>
+macOS asks for it before an app may press keys for you, and Copy is Slidge pressing ⌘C. Screenshot, Mission Control and Mute work without it, and so do the slides. Slidge does not read what you type.
+</details>
+
+<details>
+<summary><b>The buttons stopped working after an update</b></summary>
+<br>
+Slidge is not signed with an Apple developer certificate, so macOS forgets the permission when the app changes. Open the settings, click <b>Allow…</b> and turn Slidge on again in System Settings → Privacy & Security → Accessibility.
+</details>
 
 <details>
 <summary><b>I don't feel any vibration</b></summary>
